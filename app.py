@@ -59,10 +59,11 @@ def setup():
 bots = load(BOTS, {})
 
 
-def tg(token, method, **params):
+def tg(token, method, files=None, **params):
     try:
         r = requests.post(f"https://api.telegram.org/bot{token}/{method}",
-                          json=params, timeout=40).json()
+                          **({"data": params, "files": files} if files else {"json": params}),
+                          timeout=120 if files else 40).json()
     except (requests.RequestException, ValueError):
         # never pass the exception on: it contains the token
         raise RuntimeError("Cannot reach api.telegram.org from this server")
@@ -77,7 +78,7 @@ def poll(bot_id):
         bot = bots[bot_id]
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
-                         allowed_updates=["channel_post", "message_reaction_count"])
+                         allowed_updates=["channel_post", "edited_channel_post", "message_reaction_count"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)
@@ -91,6 +92,11 @@ def poll(bot_id):
                 for item in feed(bot_id, str(count["chat"]["id"])):
                     if item["id"] == count["message_id"]:
                         item["reactions"] = sum(r["total_count"] for r in count["reactions"])
+            edit = u.get("edited_channel_post")
+            if edit:
+                for item in feed(bot_id, str(edit["chat"]["id"])):
+                    if item["id"] == edit["message_id"]:
+                        item["text"] = edit.get("text") or edit.get("caption") or "[media]"
             p = u.get("channel_post")
             if not p:
                 continue
@@ -99,13 +105,41 @@ def poll(bot_id):
             if not channel:
                 continue
             feed(bot_id, chat).appendleft(
-                {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]", "reactions": 0})
+                {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]", "reactions": 0, "media": "text" not in p})
             if channel.get("react"):
                 try:
                     tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=p["message_id"],
                        reaction=[{"type": "emoji", "emoji": random.choice(channel.get("emojis") or EMOJIS)}])
                 except RuntimeError as e:
                     errors[bot_id] = str(e)
+
+
+jobs = {}
+
+
+def backfill(bot_id, chat, first, last):
+    bot, key = bots[bot_id], (bot_id, chat)
+    done = skipped = 0
+    for message_id in range(last, first - 1, -1):
+        if key not in jobs or bot_id not in bots:
+            break
+        choices = bot["channels"][chat].get("emojis") or EMOJIS
+        while True:
+            try:
+                tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=message_id,
+                   reaction=[{"type": "emoji", "emoji": random.choice(choices)}])
+                done += 1
+            except RuntimeError as e:
+                wait = re.search(r"retry after (\d+)", str(e))
+                if wait:
+                    time.sleep(int(wait.group(1)) + 1)
+                    continue
+                skipped += 1
+                log.warning("Post %s skipped: %s", message_id, e)
+            break
+        time.sleep(1)
+    jobs.pop(key, None)
+    log.info("%s: old posts finished, %s reacted, %s skipped", bot["name"], done, skipped)
 
 
 app = Flask(__name__)
@@ -122,7 +156,7 @@ def guard():
         return
     if not logged_in():
         return redirect("/login") if request.path == "/" else (jsonify(error="Log in again"), 401)
-    if request.method == "POST" and not request.is_json:
+    if request.method == "POST" and not request.is_json and request.headers.get("X-Panel") != "1":
         return jsonify(error="JSON only"), 400
 
 
@@ -255,6 +289,18 @@ def action():
             with lock:
                 bot["channels"][chat]["emojis"] = [x for x in value.split() if x in ALLOWED]
                 save(BOTS, bots)
+        elif kind == "backfill":
+            key = (d["bot"], chat)
+            if value == "stop":
+                jobs.pop(key, None)
+            else:
+                found = re.fullmatch(r"(\d+)\s*-\s*(\d+)", value)
+                if not found or not 1 <= int(found[1]) <= int(found[2]) < int(found[1]) + 5000:
+                    return jsonify(error="Enter a range like 1-200 (up to 5000 posts)"), 400
+                if key in jobs:
+                    return jsonify(error="Already running. Stop it first."), 400
+                jobs[key] = True
+                threading.Thread(target=backfill, args=(*key, int(found[1]), int(found[2])), daemon=True).start()
         elif kind == "stats":
             c = tg(token, "getChat", chat_id=chat)
             seen = posts.get((d["bot"], chat), [])
@@ -280,6 +326,9 @@ def action():
     return jsonify(ok=True)
 
 
+import extras
+extras.init(sys.modules[__name__])
+
 if __name__ == "__main__":
     if "setup" in sys.argv:
         setup()
@@ -290,6 +339,7 @@ if __name__ == "__main__":
         app.secret_key = cfg["secret"]
         for i in list(bots):
             threading.Thread(target=poll, args=(i,), daemon=True).start()
+        extras.start()
         from waitress import serve
         print(f"Panel on port {cfg['port']}")
         serve(app, host="0.0.0.0", port=cfg["port"], threads=8)

@@ -67,7 +67,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <p class="row"><input id="label" placeholder="Button text (optional)"><input id="url" placeholder="https:// button link"></p>
 <small>Preview</small><div class="bubble" id="preview"></div><p><button class="go" onclick="act('post',compose())">Send post</button></p></div>
 <div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
-<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p class="dim">Emojis the bot picks from, separated by spaces: 👍 ❤ 🔥 🎉 👏 😁 🤩 👌 🙏 💯 ⚡ 🏆 😍 🤯</p><div class="row"><input id="v-auto" placeholder="🔥 ❤ 🎉"><button onclick="go('emojis','auto')">Save emojis</button></div></div>
+<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p class="dim">Emojis the bot picks from, separated by spaces: 👍 ❤ 🔥 🎉 👏 😁 🤩 👌 🙏 💯 ⚡ 🏆 😍 🤯</p><div class="row"><input id="v-auto" placeholder="🔥 ❤ 🎉"><button onclick="go('emojis','auto')">Save emojis</button></div>
+<h3 style="margin-top:1rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
 <div id="out"></div></div>
 
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
@@ -175,3 +176,5 @@ setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadF
 theme(saved||'aurora');pick('page','view','dash');pick('tab','panel','stats');draw();
 stats();setInterval(stats,3000);refresh();
 </script>
+
+<script src="/extras.js"></script>

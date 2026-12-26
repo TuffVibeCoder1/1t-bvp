@@ -3,3 +3,6 @@ bots.json
 *.tmp
 __pycache__/
 .venv/
+schedule.json
+admin.json
+panel.log
