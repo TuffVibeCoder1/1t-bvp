@@ -35,6 +35,7 @@ def remember(bot_id, chat, sent, text, media=False):
 def post(bot_id, chat, text):
     sent = core.tg(target(bot_id, chat), "sendMessage", chat_id=chat, text=text, parse_mode="HTML")
     remember(bot_id, chat, sent, sent["text"])
+    core.on_post(bot_id, chat, sent)
 
 
 def extra():
@@ -72,6 +73,7 @@ def extra():
                 options = [{"text": x.strip()} for x in d.get("options", "").split("\n") if x.strip()]
                 sent = core.tg(token, "sendPoll", chat_id=chat, question=text, options=options)
                 remember(bot_id, chat, sent, "[poll] " + text, True)
+                core.on_post(bot_id, chat, sent)
             elif kind in ("edit", "delete", "pin"):
                 message_id = int(d["id"])
                 items = core.feed(bot_id, chat)
@@ -109,6 +111,7 @@ def send_file_to(bot_id, chat, kind, name, stream, mimetype, caption):
     sent = core.tg(target(bot_id, chat), "send" + kind.title(), files={kind: (name, stream, mimetype)},
                    chat_id=chat, caption=caption, parse_mode="HTML")
     remember(bot_id, chat, sent, f"[{kind}] {sent.get('caption', '')}", True)
+    core.on_post(bot_id, chat, sent)
 
 
 def media():

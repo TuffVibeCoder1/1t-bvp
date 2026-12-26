@@ -83,7 +83,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <small>Preview</small><div class="bubble" id="preview"></div><p><button class="go" onclick="act('post',compose())">Send post</button></p></div>
 <div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
 <div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p class="dim">Emojis the bot picks from, separated by spaces: 👍 ❤ 🔥 🎉 👏 😁 🤩 👌 🙏 💯 ⚡ 🏆 😍 🤯</p><div class="row"><input id="v-auto" placeholder="🔥 ❤ 🎉"><button onclick="go('emojis','auto')">Save emojis</button></div>
-<h3 style="margin-top:1rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
+<h3 style="margin-top:1.4rem">Auto reply</h3><p class="dim">The bot answers a new song or media post with your text. Leave a box empty to turn it off. The bot needs permission to post messages.</p><label class="field">After a song or voice message<textarea id="reply-audio" maxlength="4096" placeholder="Enjoy the track 🎧"></textarea></label><label class="field">After a photo, video or GIF<textarea id="reply-media" maxlength="4096" placeholder="Tell us what you think 👇"></textarea></label><button class="go" onclick="saveReplies()">Save replies</button>
+<h3 style="margin-top:1.4rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
 <div id="out"></div></div>
 
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
@@ -149,7 +150,13 @@ function fill(){
   $('err').textContent=b?(b.error||''):'Add a bot first.';
   $('out').replaceChildren();mark();
 }
-function mark(){loadChat();$('react').checked=!!bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value]?.react}
+function mark(){
+  loadChat();const c=bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value];
+  $('react').checked=!!c?.react;$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
+}
+async function saveReplies(){
+  if(await api('/api/action',{kind:'replies',bot:$('bot').value,chat:$('chat').value,audio:$('reply-audio').value,media:$('reply-media').value})){toast('Saved');refresh()}
+}
 async function addBot(){if(await api('/api/bots',{token:$('token').value})){$('token').value='';toast('Bot added');refresh()}}
 function show(title,rows){
   const c=el('div','','card');c.append(el('h3',title),...rows.map(r=>el('div',r,'item')));
