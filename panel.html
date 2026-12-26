@@ -59,7 +59,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 @media(max-width:48rem){body{display:block;padding-bottom:5rem}nav{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:auto;flex-direction:row;justify-content:space-around;border:0;border-top:1px solid var(--line);padding:.4rem;background:var(--card);z-index:5}nav b{display:none}nav button{flex-direction:column;gap:0;font-size:11px;padding:.35rem .4rem;text-align:center}nav button.on{box-shadow:none}main{padding:1.2rem 1rem}#toast{bottom:5.5rem}}
 </style>
 <nav><b><i>⚡</i>1TB-VP</b>
-<button data-page="dash"><span aria-hidden="true">◧</span>Dashboard</button><button data-page="bots"><span aria-hidden="true">⬢</span>Bots</button><button data-page="channels"><span aria-hidden="true">➤</span>Channels</button><button data-page="logs"><span aria-hidden="true">☰</span>Logs</button><button data-page="settings"><span aria-hidden="true">⚙</span>Settings</button></nav>
+<button data-page="dash"><span aria-hidden="true">◧</span>Dashboard</button><button data-page="bots"><span aria-hidden="true">⬢</span>Bots</button><button data-page="channels"><span aria-hidden="true">➤</span>Channels</button><button data-page="proxy"><span aria-hidden="true">⛨</span>Proxy Creator</button><button data-page="logs"><span aria-hidden="true">☰</span>Logs</button><button data-page="settings"><span aria-hidden="true">⚙</span>Settings</button></nav>
 <main>
 <div data-view="dash"><h1>Dashboard</h1>
 <div class="gauges" id="gauges"></div>
@@ -91,11 +91,21 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <h3 style="margin-top:1.4rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
 <div id="out"></div></div>
 
+<div data-view="proxy" hidden><h1>Proxy Creator</h1>
+<div class="card"><h3>Telegram proxy (MTProto)</h3><p class="dim">The server needs a public IP with this port open. A preview address, such as Daytona’s, carries web pages only, so a proxy will not work through it.</p>
+<label class="field">Server address for the link<input id="p-host" autocomplete="off"></label><p><button onclick="useIp()">Use the server’s IP</button></p>
+<label class="field">Proxy port<input id="p-port" type="number" min="1" max="65535"></label>
+<label class="field">Disguise domain (traffic looks like a visit to this site)<input id="p-domain"></label>
+<div class="row"><button class="go" onclick="proxyDo('start')">Create and start</button><button onclick="proxyDo('start',true)">New secret</button><button onclick="proxyDo('stop')">Stop proxy</button></div></div>
+<div class="card"><h3 id="p-state">Not running</h3><p class="dim">Share this link only with people you trust.</p><pre id="p-link"></pre><div class="row"><button onclick="copyLink()">Copy link</button></div></div></div>
+
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
 <div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
 
 <div data-view="settings" hidden><h1>Settings</h1>
 <div class="card"><h3>Theme</h3><div class="row"><button data-theme-set="aurora">Colorful aurora</button><button data-theme-set="green">Black and emerald</button><button data-theme-set="blue">White and blue</button></div></div>
+<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" onclick="power('stop',this)">Stop</button></div></div>
+<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div>
 <div class="card"><h3>Login and port</h3><p class="dim">On your server, run <code>python app.py setup</code>, then restart the panel.</p></div></div>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -108,7 +118,7 @@ function pick(attr,view,name){
   all(`[data-${attr}]`).forEach(b=>b.classList.toggle('on',b.dataset[attr]===name));
   all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
 }
-all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs()});
+all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs();if(b.dataset.page==='proxy')loadProxy()});
 all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
 function theme(n){
   document.documentElement.dataset.theme=n;
@@ -261,6 +271,42 @@ async function loadChat(){
   const d=await api('/api/action',chatBody('stats'));if(!d)return;const r=d.result;
   $('tg-title').textContent=r.title;$('tg-sub').textContent=`${r.members} subscribers. ${r.description}`;
   $('statbox').replaceChildren(...[['Subscribers',r.members],['Admins',r.admins],['Recent posts seen',r.posts],['Reactions on them',r.reactions],['Username',r.username?'@'+r.username:'Private'],['Channel ID',r.id]].map(([k,v])=>el('div',`${k}: ${v}`,'item')));
+}
+async function power(kind,button){
+  const label=button.textContent;
+  if(!label.startsWith('Confirm')){button.textContent='Confirm '+kind;return}
+  button.textContent=kind[0].toUpperCase()+kind.slice(1);
+  if(await api('/api/power',{kind})){
+    toast(kind==='stop'?'Panel stopped':'Restarting…');
+    if(kind==='restart')setTimeout(()=>location.reload(),6000);
+  }
+}
+async function restoreBackup(){
+  const file=$('backup-file').files[0],button=$('restore');
+  if(!file){toast('Choose a backup file');return}
+  if(button.textContent==='Restore'){button.textContent='Confirm restore';return}
+  button.textContent='Restore';
+  const data=new FormData();data.append('file',file);
+  let d;
+  try{d=await(await fetch('/api/restore',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
+  catch{d={error:'Restore failed. The limit is 50 MB.'}}
+  toast(d.error||'Restored. Restarting…');
+  if(!d.error)setTimeout(()=>location.reload(),6000);
+}
+async function loadProxy(){
+  const d=await api('/api/proxy');if(!d)return;
+  $('p-host').value=d.host||location.hostname;$('p-port').value=d.port;$('p-domain').value=d.domain;
+  $('p-state').textContent=d.running?'Running':'Not running';
+  $('p-link').textContent=d.running?`https://t.me/proxy?server=${d.host}&port=${d.port}&secret=${d.secret}`:'Start the proxy to get its link.';
+}
+async function proxyDo(kind,fresh){
+  toast(kind==='stop'?'Stopping…':'Starting… the first time downloads the proxy');
+  if(await api('/api/proxy',{kind,new:!!fresh,host:$('p-host').value,port:$('p-port').value,domain:$('p-domain').value})){toast('Done');loadProxy()}
+}
+async function useIp(){const d=await api('/api/proxy',{kind:'ip'});if(d)$('p-host').value=d.ip}
+function copyLink(){
+  navigator.clipboard?.writeText($('p-link').textContent).then(()=>toast('Copied'),()=>toast('Select the link and copy it'));
+  if(!navigator.clipboard){getSelection().selectAllChildren($('p-link'));toast('Select the link and copy it')}
 }
 async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
 setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);

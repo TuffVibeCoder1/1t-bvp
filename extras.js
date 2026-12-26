@@ -3,7 +3,7 @@ const tabs=document.querySelector('.tabs');
 [['media','Media & audio'],['poll','Polls'],['plan','Schedule']].forEach(([n,t])=>{const b=el('button',t);b.dataset.tab=n;b.onclick=()=>{pick('tab','panel',n);$('out').replaceChildren()};tabs.append(b)});
 card('media','<h3>Photo, video or audio</h3><input type="file" id="file" accept="image/*,video/*,.mp3,.m4a,.ogg"><p class="dim">MP3 and M4A arrive as music, OGG (Opus) as a voice message. The caption uses the message and styles from the Post tab. Limit 50 MB.</p><button class="go" onclick="sendFile(\'file\')">Send now</button>');
 card('poll','<h3>New poll</h3><div class="row"><input id="q" placeholder="Question"></div><p><textarea id="opts" placeholder="One answer per line"></textarea></p><button class="go" onclick="extra(\'poll\',{text:$(\'q\').value,options:$(\'opts\').value})">Send poll</button>');
-card('plan','<h3>Schedule a post</h3><p class="dim">Write the message in the Post tab. Add audio here if you want it, and the message becomes its caption.</p><label class="field">Audio (optional)<input type="file" id="audio" accept=".mp3,.m4a,.ogg"></label><div class="row"><input type="datetime-local" id="at"><button class="go" onclick="schedulePost()">Schedule</button></div><div id="queue"></div>');
+card('plan','<h3>Schedule a post</h3><p class="dim">Write the message in the Post tab. Add audio here if you want it, and the message becomes its caption.</p><label class="field">Audio (optional)<input type="file" id="audio" accept=".mp3,.m4a,.ogg"></label><div class="row"><input type="datetime-local" id="at"><select id="every" aria-label="Repeat"><option value="0">Once</option><option value="3600">Every hour</option><option value="86400">Every day</option><option value="604800">Every week</option></select><button class="go" onclick="schedulePost()">Schedule</button></div><div id="queue"></div>');
 const editor=el('div','','card');editor.hidden=true;
 editor.innerHTML='<h3>Edit post</h3><textarea id="newtext"></textarea><button class="go" id="save">Save edit</button> <button id="close">Cancel</button>';
 document.querySelector('.tg').after(editor);
@@ -21,7 +21,7 @@ async function extra(kind,more){
 async function upload(input,at){
   const data=new FormData();
   data.append('file',$(input).files[0]||'');data.append('bot',$('bot').value);data.append('chat',$('chat').value);data.append('caption',compose());
-  if(at!==undefined)data.append('at',at);
+  if(at!==undefined){data.append('at',at);data.append('every',$('every').value)}
   toast('Uploading…');
   let d;
   try{d=await(await fetch('/api/media',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
@@ -33,7 +33,7 @@ const sendFile=input=>upload(input);
 function schedulePost(){
   const at=new Date($('at').value).getTime()/1000;
   if(!at){toast('Pick a date and time');return}
-  if($('audio').files[0])upload('audio',at);else extra('schedule',{text:compose(),at});
+  if($('audio').files[0])upload('audio',at);else extra('schedule',{text:compose(),at,every:$('every').value});
 }
 loadFeed=async function(){
   if(!$('chat').value){$('msgs').replaceChildren();return}
@@ -54,6 +54,6 @@ document.querySelector('[data-view=settings]').append(admin);
 async function loadExtra(){
   const d=await api('/api/extra');if(!d)return;
   $('astate').textContent=d.admin?'Connected':'Not connected';
-  $('queue').replaceChildren(...d.schedule.map(j=>{const row=el('div',`${new Date(j.at*1000).toLocaleString()}: ${j.name?'🎵 '+j.name+' ':''}${j.text} `,'item'),x=el('button','Cancel');x.onclick=()=>extra('cancel',{id:j.id});row.append(x);return row}));
+  $('queue').replaceChildren(...d.schedule.map(j=>{const row=el('div',`${new Date(j.at*1000).toLocaleString()}${{3600:' (hourly)',86400:' (daily)',604800:' (weekly)'}[j.every]||''}: ${j.name?'🎵 '+j.name+' ':''}${j.text} `,'item'),x=el('button','Cancel');x.onclick=()=>extra('cancel',{id:j.id});row.append(x);return row}));
 }
 loadExtra();setInterval(loadExtra,15000);

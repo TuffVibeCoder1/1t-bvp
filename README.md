@@ -30,6 +30,10 @@
 | 📋 **Copy settings** | Make several bots behave alike, or copy one channel’s automation to another |
 | 📊 **Polls** | Send a poll to a channel |
 | 🛎️ **Admin-Bot** | Control the panel and get alerts from Telegram |
+| 🔁 **Repeating posts** | Hourly, daily or weekly |
+| 🌐 **Proxy Creator** | Run a Telegram proxy on your server and share its link |
+| 💾 **Backup and restore** | Move your bots and settings to another server |
+| ⏻ **Restart and stop** | From the Settings page |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start
@@ -89,6 +93,10 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 
 Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID in **Settings**. Send `/help` to see its commands.
 
+## 🌐 Proxy
+
+Open **Proxy Creator**, check the server address, choose a port (2053 by default) and press **Create and start**. Open that port in your firewall. The proxy needs a real public IP and does not work through a web preview URL. The first start downloads [mtg](https://github.com/9seconds/mtg) and checks its checksum.
+
 ## 🧪 Testing on Daytona
 
 - Check Telegram access first: `curl https://api.telegram.org`. Some account tiers block it.
@@ -103,7 +111,7 @@ Create a separate bot, press **Start** in its chat, then add its token and your 
 
 ## 🛡️ Security
 
-`config.json`, `bots.json` and `admin.json` hold your secrets and are listed in `.gitignore`. **Never commit them.** Leaked a token? Send `/revoke` to @BotFather.
+Backups, `proxy.json`, `config.json`, `bots.json` and `admin.json` hold your secrets and are listed in `.gitignore`. **Never commit them.** Leaked a token? Send `/revoke` to @BotFather.
 
 ## ⚙️ Good to know
 

@@ -7,3 +7,6 @@ schedule.json
 admin.json
 panel.log
 uploads/
+bin/
+proxy.json
+proxy.log

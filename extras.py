@@ -5,6 +5,16 @@ import psutil
 from flask import jsonify, request, send_file
 
 core = admin_thread = None
+REPEATS = (3600, 86400, 604800)  # hourly, daily, weekly
+
+
+def repeat(value):
+    every = int(value or 0)
+    if every and every not in REPEATS:
+        raise RuntimeError("Choose how often to repeat")
+    return {"every": every} if every else {}
+
+
 # extension -> (Telegram type, content type)
 AUDIO = {".mp3": ("audio", "audio/mpeg"), ".m4a": ("audio", "audio/mp4"), ".ogg": ("voice", "audio/ogg")}
 
@@ -67,7 +77,8 @@ def extra():
                 if not text or float(d["at"]) <= time.time():
                     raise RuntimeError("Write a message and pick a future time")
                 with core.lock:
-                    schedule[uuid.uuid4().hex[:8]] = {"bot": bot_id, "chat": chat, "text": text, "at": float(d["at"])}
+                    schedule[uuid.uuid4().hex[:8]] = {"bot": bot_id, "chat": chat, "text": text, "at": float(d["at"]),
+                                                  **repeat(d.get("every"))}
                     core.save(SCHEDULE, schedule)
             elif kind == "poll":
                 options = [{"text": x.strip()} for x in d.get("options", "").split("\n") if x.strip()]
@@ -126,13 +137,14 @@ def media():
             at = float(form["at"])
             if not at > time.time():
                 raise RuntimeError("Pick a future time")
+            every = repeat(form.get("every"))
             job_id = uuid.uuid4().hex[:8]
             stored = job_id + Path(f.filename).suffix.lower()
             UPLOADS.mkdir(mode=0o700, exist_ok=True)
             f.save(UPLOADS / stored)
             with core.lock:
                 schedule[job_id] = {"bot": bot_id, "chat": chat, "text": caption, "at": at, "file": stored,
-                                    "name": f.filename, "kind": kind, "mime": mimetype}
+                                    "name": f.filename, "kind": kind, "mime": mimetype, **every}
                 core.save(SCHEDULE, schedule)
     except (RuntimeError, ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
@@ -216,15 +228,23 @@ def timer_loop():
     while True:
         for key, job in list(schedule.items()):
             if job["at"] <= time.time():
+                every = job.get("every")
                 with core.lock:
-                    schedule.pop(key, None)
+                    if key not in schedule:
+                        continue
+                    if every:
+                        while job["at"] <= time.time():  # times missed while off are sent once
+                            job["at"] += every
+                    else:
+                        schedule.pop(key)
                     core.save(SCHEDULE, schedule)
                 try:
                     run_job(job)
                 except (RuntimeError, OSError) as e:
                     core.log.error("Scheduled post failed: %s", e)
                     tell(f"Scheduled post failed: {e}")
-                discard(job)
+                if not every:
+                    discard(job)
         problems = {f"{k} is above 90%" for k, v in status().items() if v > 90}
         problems |= {f"{core.bots[i]['name']}: {e}" for i, e in list(core.errors.items()) if i in core.bots}
         for p in problems - active:
