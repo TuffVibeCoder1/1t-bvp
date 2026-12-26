@@ -28,13 +28,16 @@
 | ✍️ **Auto caption** | Adds your own text under each new song or media post |
 | 💬 **Auto replies** | Your own message after each new song or media post |
 | 📋 **Copy settings** | Make several bots behave alike, or copy one channel’s automation to another |
+| 📊 **Polls** | Send a poll to a channel |
+| 🛎️ **Admin-Bot** | Control the panel and get alerts from Telegram |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start
 
 ```bash
-git clone https://github.com/YOUR_NAME/1tb-vp.git
-cd 1tb-vp
+apt update && apt install -y git python3 python3-venv
+git clone https://github.com/TuffVibeCoder1/1t-bvp.git
+cd 1t-bvp
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -42,15 +45,49 @@ python app.py setup   # choose username, password, port
 python app.py
 ```
 
+To restart the panel automatically if it crashes, run `sh run.sh` instead of the last line.
+
 Then open `http://YOUR_SERVER_IP:8080` (or the port you chose).
 
 > ⚠️ Plain HTTP exposes your password and bot tokens. Use HTTPS on a real server.
 
+## 🔄 Update
+
+Stop the panel with `Ctrl+C`, then:
+
+```bash
+git checkout main
+git pull
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+**`Address already in use`?** An old copy is still running. Stop it with `pkill -f run.sh; pkill -f "python.*app.py"`, or pick another port with `python app.py setup`.
+
 ## 📡 Connect a channel
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
-2. Add the bot to your channel as an **admin**.
+2. Add the bot to your channel as an **admin**. Allow **Post messages** and **Edit messages**, plus any other right you want to use from the panel.
 3. In the panel, add the token, then connect `@yourchannel`.
+
+## ⚙️ Automation
+
+Set these once under **Channels → Automation**. They are saved on your server.
+
+- **Text under songs and media:** added to the caption of each new post, for example `@yourchannel`.
+- **Auto replies:** one for songs and voice messages, one for photos, videos, GIFs and files.
+- **Reactions:** tap the emojis to use. Your channel must allow them.
+- **Styles:** bold, italic, underline, strikethrough, quote, spoiler and code.
+- **Copying:** use **Copy these settings** for channels, or **Bots → Make bots alike** for bots.
+
+## 🗓️ Scheduling
+
+Write the message in the **Post** tab, then pick a time in **Schedule**. Attach audio there if you like. The panel must be running at that time, or the post goes out when it next starts.
+
+## 🛎️ Admin-Bot
+
+Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID in **Settings**. Send `/help` to see its commands.
 
 ## 🧪 Testing on Daytona
 
@@ -66,13 +103,14 @@ Then open `http://YOUR_SERVER_IP:8080` (or the port you chose).
 
 ## 🛡️ Security
 
-`config.json` and `bots.json` hold your secrets and are listed in `.gitignore`. **Never commit them.** Leaked a token? Send `/revoke` to @BotFather.
+`config.json`, `bots.json` and `admin.json` hold your secrets and are listed in `.gitignore`. **Never commit them.** Leaked a token? Send `/revoke` to @BotFather.
 
 ## ⚙️ Good to know
 
 - Bots can list channel admins and the member count, not every subscriber.
 - The post feed starts when the panel starts and clears on restart.
 - Run each bot token in one place only.
+- Bots cannot add to a post’s view count.
 
 ---
 
