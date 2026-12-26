@@ -85,6 +85,40 @@ def usable(token, chat, channel):
 
 
 ignored = set()
+albums = deque(maxlen=100)
+
+
+def on_post(bot_id, chat, message):
+    """React and reply to a new post, as the channel's settings say."""
+    bot = bots[bot_id]
+    channel = bot["channels"][chat]
+    token, message_id = bot["token"], message["message_id"]
+    if channel.get("react"):
+        try:
+            tg(token, "setMessageReaction", chat_id=chat, message_id=message_id,
+               reaction=[{"type": "emoji", "emoji": random.choice(usable(token, chat, channel))}])
+        except RuntimeError as e:
+            errors[bot_id] = str(e)
+            log.error("%s: reaction failed: %s", bot["name"], e)
+    document = message.get("document", {}).get("mime_type", "")
+    if "audio" in message or "voice" in message or document.startswith("audio/"):
+        text = channel.get("reply_audio")
+    elif any(k in message for k in ("photo", "video", "animation")):
+        text = channel.get("reply_media")
+    else:
+        return
+    group = message.get("media_group_id")  # an album arrives as several messages
+    if not text or (group and (bot_id, chat, group) in albums):
+        return
+    if group:
+        albums.append((bot_id, chat, group))
+    try:
+        sent = tg(token, "sendMessage", chat_id=chat, text=text,
+                  reply_parameters={"message_id": message_id})
+        feed(bot_id, chat).appendleft({"id": sent["message_id"], "text": text, "reactions": 0, "media": False})
+    except RuntimeError as e:
+        errors[bot_id] = str(e)
+        log.error("%s: auto reply failed: %s", bot["name"], e)
 
 
 def poll(bot_id):
@@ -126,12 +160,7 @@ def poll(bot_id):
                 continue
             feed(bot_id, chat).appendleft(
                 {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]", "reactions": 0, "media": "text" not in p})
-            if channel.get("react"):
-                try:
-                    tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=p["message_id"],
-                       reaction=[{"type": "emoji", "emoji": random.choice(usable(bot["token"], chat, channel))}])
-                except RuntimeError as e:
-                    errors[bot_id] = str(e)
+            on_post(bot_id, chat, p)
 
 
 jobs = {}
@@ -310,6 +339,15 @@ def action():
             sent = tg(token, "sendMessage", chat_id=chat, text=value, parse_mode="HTML", **extra)
             # bots get no update for their own posts, so add it to the feed here
             feed(d["bot"], chat).appendleft({"id": sent["message_id"], "text": sent["text"], "reactions": 0})
+            on_post(d["bot"], chat, sent)
+        elif kind == "replies":
+            audio = str(d.get("audio", "")).strip()
+            media = str(d.get("media", "")).strip()
+            if max(len(audio), len(media)) > 4096:
+                return jsonify(error="A reply can be up to 4096 characters"), 400
+            with lock:
+                bot["channels"][chat].update(reply_audio=audio, reply_media=media)
+                save(BOTS, bots)
         elif kind == "emojis":
             with lock:
                 clean = value.replace("\ufe0f", "")  # phones send a heart with this extra mark
