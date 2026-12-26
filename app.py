@@ -1,0 +1,226 @@
+import getpass, json, os, random, secrets, sys, threading, time, uuid
+from collections import deque
+from pathlib import Path
+
+import psutil, requests
+from flask import Flask, jsonify, redirect, request, send_file, session
+from werkzeug.security import check_password_hash, generate_password_hash
+
+BASE = Path(__file__).parent
+CONFIG, BOTS = BASE / "config.json", BASE / "bots.json"
+MAX_BOTS = 20
+EMOJIS = ["👍", "❤", "🔥", "🎉", "👏", "😁", "🤩"]
+lock = threading.RLock()
+posts, errors = {}, {}
+me = psutil.Process()
+
+
+def load(path, default):
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def save(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.touch(mode=0o600)
+    tmp.write_text(json.dumps(data, indent=2))
+    tmp.replace(path)
+
+
+def setup():
+    old = load(CONFIG, {})
+    user = input("Panel username: ").strip()
+    password = getpass.getpass("Panel password (8+ characters): ")
+    port = int(input("Port [8080]: ") or 8080)
+    if not user or len(password) < 8 or not 1 <= port <= 65535:
+        sys.exit("Not saved: check the username, password length and port.")
+    save(CONFIG, {"user": user, "password": generate_password_hash(password),
+                  "port": port, "secret": old.get("secret") or secrets.token_hex(32)})
+    print("Saved. Restart the panel if you changed the port.")
+
+
+bots = load(BOTS, {})
+
+
+def tg(token, method, **params):
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{token}/{method}",
+                          json=params, timeout=40).json()
+    except (requests.RequestException, ValueError):
+        # never pass the exception on: it contains the token
+        raise RuntimeError("Cannot reach api.telegram.org from this server")
+    if not r.get("ok"):
+        raise RuntimeError(r.get("description", "Telegram error"))
+    return r["result"]
+
+
+def poll(bot_id):
+    offset = 0
+    while bot_id in bots:
+        bot = bots[bot_id]
+        try:
+            updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
+                         allowed_updates=["channel_post"])
+            errors.pop(bot_id, None)
+        except RuntimeError as e:
+            errors[bot_id] = str(e)
+            time.sleep(5)
+            continue
+        for u in updates:
+            offset = u["update_id"] + 1
+            p = u.get("channel_post")
+            if not p:
+                continue
+            chat = str(p["chat"]["id"])
+            channel = bot["channels"].get(chat)
+            if not channel:
+                continue
+            posts.setdefault((bot_id, chat), deque(maxlen=30)).appendleft(
+                {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]"})
+            if channel.get("react"):
+                try:
+                    tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=p["message_id"],
+                       reaction=[{"type": "emoji", "emoji": random.choice(EMOJIS)}])
+                except RuntimeError as e:
+                    errors[bot_id] = str(e)
+
+
+app = Flask(__name__)
+app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_HTTPONLY=True)
+
+
+def logged_in():
+    return session.get("v") == load(CONFIG, {}).get("password")[-24:]
+
+
+@app.before_request
+def guard():
+    if request.path == "/login":
+        return
+    if not logged_in():
+        return redirect("/login") if request.path == "/" else (jsonify(error="Log in again"), 401)
+    if request.method == "POST" and not request.is_json:
+        return jsonify(error="JSON only"), 400
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        c = load(CONFIG, {})
+        if request.form.get("user") == c["user"] and check_password_hash(c["password"], request.form.get("password", "")):
+            session["v"] = c["password"][-24:]
+            return redirect("/")
+        time.sleep(2)
+    return ('<meta name="viewport" content="width=device-width"><body style="font:16px system-ui;max-width:18rem;margin:15vh auto">'
+            '<h1>1TB-VP</h1><form method="post"><p><input name="user" placeholder="Username" required>'
+            '<p><input name="password" type="password" placeholder="Password" required><p><button>Log in</button></form>')
+
+
+@app.get("/")
+def home():
+    return send_file(BASE / "panel.html")
+
+
+@app.get("/api/stats")
+def stats():
+    ram, disk = psutil.virtual_memory(), psutil.disk_usage("/")
+    return jsonify(cpu=psutil.cpu_percent(0.3), ram=[ram.used, ram.total], disk=[disk.used, disk.total],
+                   panel_ram=me.memory_info().rss, panel_cpu=me.cpu_percent() / psutil.cpu_count(),
+                   uptime=time.time() - psutil.boot_time())
+
+
+@app.get("/api/bots")
+def list_bots():
+    with lock:
+        return jsonify([{"id": i, "name": b["name"], "error": errors.get(i),
+                         "channels": b["channels"]} for i, b in bots.items()])
+
+
+@app.post("/api/bots")
+def add_bot():
+    token = request.json.get("token", "").strip()
+    try:
+        info = tg(token, "getMe")
+    except RuntimeError as e:
+        return jsonify(error=str(e)), 400
+    with lock:
+        if len(bots) >= MAX_BOTS:
+            return jsonify(error="Limit of 20 bots reached"), 400
+        if any(b["token"] == token for b in bots.values()):
+            return jsonify(error="This bot is already added"), 400
+        bot_id = uuid.uuid4().hex[:8]
+        bots[bot_id] = {"name": "@" + info["username"], "token": token, "channels": {}}
+        save(BOTS, bots)
+    threading.Thread(target=poll, args=(bot_id,), daemon=True).start()
+    return jsonify(ok=True)
+
+
+@app.post("/api/action")
+def action():
+    d = request.json
+    bot = bots.get(d.get("bot"))
+    if not bot:
+        return jsonify(error="Choose a bot"), 400
+    kind, chat, value = d.get("kind"), str(d.get("chat", "")).strip(), str(d.get("value", "")).strip()
+    token = bot["token"]
+    try:
+        if kind == "remove":
+            with lock:
+                bots.pop(d["bot"], None)
+                save(BOTS, bots)
+        elif kind == "connect":
+            c = tg(token, "getChat", chat_id=chat)
+            with lock:
+                bot["channels"][str(c["id"])] = {"title": c.get("title", chat), "react": False}
+                save(BOTS, bots)
+        elif chat not in bot["channels"]:
+            return jsonify(error="Choose a channel"), 400
+        elif kind == "info":
+            admins = tg(token, "getChatAdministrators", chat_id=chat)
+            return jsonify(result={
+                "members": tg(token, "getChatMemberCount", chat_id=chat),
+                "admins": [{"id": a["user"]["id"], "name": a["user"].get("first_name"), "status": a["status"],
+                            "rights": [k for k, v in a.items() if k.startswith("can_") and v]} for a in admins]})
+        elif kind == "posts":
+            return jsonify(result=list(posts.get((d["bot"], chat), [])))
+        elif kind == "react":
+            with lock:
+                bot["channels"][chat]["react"] = value == "on"
+                save(BOTS, bots)
+        elif kind == "title":
+            tg(token, "setChatTitle", chat_id=chat, title=value)
+            with lock:
+                bot["channels"][chat]["title"] = value
+                save(BOTS, bots)
+        elif kind == "description":
+            tg(token, "setChatDescription", chat_id=chat, description=value)
+        elif kind == "post":
+            tg(token, "sendMessage", chat_id=chat, text=value)
+        elif kind in ("ban", "unban"):
+            extra = {"only_if_banned": True} if kind == "unban" else {}
+            tg(token, kind + "ChatMember", chat_id=chat, user_id=int(value), **extra)
+        elif kind in ("promote", "demote"):
+            on = kind == "promote"
+            tg(token, "promoteChatMember", chat_id=chat, user_id=int(value), can_post_messages=on,
+               can_edit_messages=on, can_delete_messages=on)
+        else:
+            return jsonify(error="Unknown action"), 400
+    except RuntimeError as e:
+        return jsonify(error=str(e)), 400
+    except ValueError:
+        return jsonify(error="Enter a numeric user ID"), 400
+    return jsonify(ok=True)
+
+
+if __name__ == "__main__":
+    if "setup" in sys.argv:
+        setup()
+    else:
+        if not CONFIG.exists():
+            sys.exit("Run first: python app.py setup")
+        cfg = load(CONFIG, {})
+        app.secret_key = cfg["secret"]
+        for i in list(bots):
+            threading.Thread(target=poll, args=(i,), daemon=True).start()
+        from waitress import serve
+        print(f"Panel on port {cfg['port']}")
+        serve(app, host="0.0.0.0", port=cfg["port"], threads=8)

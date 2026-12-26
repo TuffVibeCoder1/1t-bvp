@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1TB-VP</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f5;--card:#fff;--ink:#14283a;--line:#c5d1dc;--accent:#1769aa}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d2a;--card:#172a3b;--ink:#e6eef5;--line:#35506a;--accent:#63b3ed}}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:46rem;margin:auto;padding:1rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1rem;margin-bottom:1rem}
+h2{margin-top:0;font-size:1.1rem}
+meter{width:100%;height:1.2rem}
+input,select,button{font:inherit;padding:.4rem;margin:.2rem 0;max-width:100%}
+button{cursor:pointer;border:1px solid var(--accent);background:none;color:var(--accent);border-radius:4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<h1>1TB-VP</h1>
+<section><h2>Server</h2>
+<div id="stats">Loading…</div></section>
+<section><h2>Bots</h2>
+<input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off">
+<button onclick="addBot()">Add bot</button><br>
+<select id="bot" onchange="fill()"></select>
+<button onclick="confirmRemove(this)">Remove bot</button>
+<div id="err"></div></section>
+<section><h2>Channels</h2>
+<input id="newchat" placeholder="@channelname or -100… ID">
+<button onclick="act('connect',$('newchat').value)">Connect channel</button><br>
+<select id="chat" onchange="mark()"></select>
+<button onclick="act('info')">Show members and admins</button>
+<button onclick="act('posts')">Show new posts</button><br>
+<label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts (VIP feature)</label><br>
+<input id="value" placeholder="New name, text or user ID"><br>
+<button onclick="go('title')">Rename</button>
+<button onclick="go('description')">Set description</button>
+<button onclick="go('post')">Send post</button>
+<button onclick="go('promote')">Make admin</button>
+<button onclick="go('demote')">Remove admin</button>
+<button onclick="go('ban')">Ban user</button>
+<button onclick="go('unban')">Unban user</button>
+<pre id="out"></pre></section>
+<script>
+const $=id=>document.getElementById(id);
+let bots=[];
+async function api(url,body){
+  const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===401){location='/login';return}
+  const d=await r.json().catch(()=>({error:'Server error'}));
+  if(!r.ok){$('out').textContent=d.error;return}
+  return d;
+}
+const gb=n=>(n/1073741824).toFixed(1)+' GB';
+async function stats(){
+  const s=await api('/api/stats'); if(!s)return;
+  const row=(label,v,max)=>`<div>${label}<meter max="${max}" value="${v}" high="${max*.85}"></meter></div>`;
+  $('stats').innerHTML=row(`CPU ${s.cpu.toFixed(0)}%`,s.cpu,100)
+    +row(`RAM ${gb(s.ram[0])} of ${gb(s.ram[1])}`,...s.ram)
+    +row(`Storage ${gb(s.disk[0])} of ${gb(s.disk[1])}`,...s.disk)
+    +`<p>This panel uses ${(s.panel_ram/1048576).toFixed(0)} MB RAM and ${s.panel_cpu.toFixed(1)}% CPU. Server up ${(s.uptime/3600).toFixed(1)} hours.</p>`;
+}
+async function refresh(){
+  const d=await api('/api/bots'); if(!d)return;
+  bots=d;
+  const old=$('bot').value;
+  $('bot').replaceChildren(...d.map(b=>new Option(b.name,b.id)));
+  if(d.some(b=>b.id===old))$('bot').value=old;
+  fill();
+}
+function fill(){
+  const b=bots.find(b=>b.id===$('bot').value), old=$('chat').value;
+  $('chat').replaceChildren(...Object.entries(b?b.channels:{}).map(([id,c])=>new Option(c.title,id)));
+  if(b&&b.channels[old])$('chat').value=old;
+  $('err').textContent=b?(b.error||''):'No bots yet. Add one with its token.';
+  mark();
+}
+function mark(){
+  const b=bots.find(b=>b.id===$('bot').value);
+  $('react').checked=!!b?.channels[$('chat').value]?.react;
+}
+async function addBot(){
+  if(await api('/api/bots',{token:$('token').value})){$('token').value='';refresh()}
+}
+async function act(kind,value){
+  $('out').textContent='Working…';
+  const d=await api('/api/action',{kind,value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
+  if(!d)return;
+  $('out').textContent=d.result?JSON.stringify(d.result,null,2):'Done';
+  if(!d.result)refresh();
+}
+const go=kind=>act(kind,$('value').value);
+function confirmRemove(btn){
+  if(btn.textContent==='Confirm removal'){act('remove');btn.textContent='Remove bot'}
+  else btn.textContent='Confirm removal';
+}
+stats();setInterval(stats,5000);refresh();
+</script>
