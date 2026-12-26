@@ -106,12 +106,13 @@ def guard():
 def login():
     if request.method == "POST":
         c = load(CONFIG, {})
-        if request.form.get("user") == c["user"] and check_password_hash(c["password"], request.form.get("password", "")):
+        if request.form.get("user", "").strip().casefold() == c["user"].casefold() and check_password_hash(c["password"], request.form.get("password", "")):
             session["v"] = c["password"][-24:]
             return redirect("/")
         time.sleep(2)
+    error = "<p>Wrong username or password.</p>" if request.method == "POST" else ""
     return ('<meta name="viewport" content="width=device-width"><body style="font:16px system-ui;max-width:18rem;margin:15vh auto">'
-            '<h1>1TB-VP</h1><form method="post"><p><input name="user" placeholder="Username" required>'
+            '<h1>1TB-VP</h1>' + error + '<form method="post"><p><input name="user" placeholder="Username" autocapitalize="none" required>'
             '<p><input name="password" type="password" placeholder="Password" required><p><button>Log in</button></form>')
 
 
