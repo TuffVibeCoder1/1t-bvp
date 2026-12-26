@@ -88,15 +88,53 @@ ignored = set()
 albums = deque(maxlen=100)
 
 
+STYLES = {"b": "bold", "i": "italic", "u": "underline", "s": "strikethrough",
+          "blockquote": "blockquote", "tg-spoiler": "spoiler", "code": "code"}
+
+
+def utf16(text):
+    return len(text.encode("utf-16-le")) // 2  # how Telegram counts length
+
+
+def styled(raw, start=0):
+    """Turn <b>…</b> style tags into plain text and Telegram entities. Other "<" stay as typed."""
+    parts = re.split(f"(</?(?:{'|'.join(STYLES)})>)", raw)
+    opened, pairs = [], {}
+    for n in range(1, len(parts), 2):
+        name = parts[n].strip("</>")
+        if not parts[n].startswith("</"):
+            opened.append((name, n))
+            continue
+        for k in range(len(opened) - 1, -1, -1):
+            if opened[k][0] == name:
+                pairs[opened[k][1]] = n
+                del opened[k:]
+                break
+    text, begun, entities = "", {}, []
+    for n, part in enumerate(parts):
+        if n in pairs:
+            begun[pairs[n]] = (STYLES[part.strip("<>")], start + utf16(text))
+        elif n in begun:
+            kind, offset = begun[n]
+            if start + utf16(text) > offset:
+                entities.append({"type": kind, "offset": offset, "length": start + utf16(text) - offset})
+        else:
+            text += part
+    return text, entities
+
+
 def sign(bot_id, chat, message, signature):
     """Add the channel's own line under the caption of a song or media post."""
     bot = bots[bot_id]
     old = message.get("caption", "")
-    new = f"{old}\n\n{signature}" if old else signature
-    if len(new.encode("utf-16-le")) // 2 > 1024:  # Telegram counts UTF-16 units
+    before = f"{old}\n\n" if old else ""
+    text, entities = styled(signature, utf16(before))
+    new = before + text
+    if utf16(new) > 1024:
         log.warning("%s: caption of post %s is too long to add your text", bot["name"], message["message_id"])
         return
-    extra = {k: message[k] for k in ("caption_entities", "reply_markup", "show_caption_above_media") if k in message}
+    extra = {k: message[k] for k in ("reply_markup", "show_caption_above_media") if k in message}
+    extra["caption_entities"] = message.get("caption_entities", []) + entities
     try:
         tg(bot["token"], "editMessageCaption", chat_id=chat, message_id=message["message_id"], caption=new, **extra)
     except RuntimeError as e:
@@ -138,7 +176,8 @@ def on_post(bot_id, chat, message):
     if not text:
         return
     try:
-        sent = tg(token, "sendMessage", chat_id=chat, text=text,
+        text, entities = styled(text)
+        sent = tg(token, "sendMessage", chat_id=chat, text=text, entities=entities,
                   reply_parameters={"message_id": message_id})
         feed(bot_id, chat).appendleft({"id": sent["message_id"], "text": text, "reactions": 0, "media": False})
     except RuntimeError as e:

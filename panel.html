@@ -83,7 +83,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <p class="row"><input id="label" placeholder="Button text (optional)"><input id="url" placeholder="https:// button link"></p>
 <small>Preview</small><div class="bubble" id="preview"></div><p><button class="go" onclick="act('post',compose())">Send post</button></p></div>
 <div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
-<div class="card" data-panel="auto"><h3>Text under your songs and media</h3><p class="dim">Set it once. The bot edits each new song, photo, video or file post and adds this under the caption. The bot needs permission to edit messages.</p><label class="field">Your text<textarea id="signature" maxlength="1024" placeholder="@yourchannel"></textarea></label><button class="go" onclick="act('signature',$('signature').value)">Save text</button>
+<div class="card" data-panel="auto"><h3>Text under your songs and media</h3><p class="dim">Select some words and tap a style. With nothing selected, the style covers the whole text. Set it once. The bot edits each new song, photo, video or file post and adds this under the caption. The bot needs permission to edit messages.</p><label class="field">Your text<textarea id="signature" maxlength="1024" placeholder="@yourchannel"></textarea></label><button class="go" onclick="act('signature',$('signature').value)">Save text</button>
 <h3 style="margin-top:1.4rem">Reactions</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> React to every new post</label><p class="dim">Tap the emojis the bot may use. Each tap is saved. With several picked, the bot chooses one at random for each post.</p><div class="row" id="picker"></div>
 <h3 style="margin-top:1.4rem">Auto reply</h3><p class="dim">The bot answers a new song or media post with your text. Leave a box empty to turn it off. The bot needs permission to post messages.</p><label class="field">After a song or voice message<textarea id="reply-audio" maxlength="4096" placeholder="Enjoy the track 🎧"></textarea></label><label class="field">After a photo, video or GIF<textarea id="reply-media" maxlength="4096" placeholder="Tell us what you think 👇"></textarea></label><button class="go" onclick="saveReplies()">Save replies</button>
 <h3 style="margin-top:1.4rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
@@ -154,7 +154,7 @@ function fill(){
 }
 function mark(){
   loadChat();const c=bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value];
-  $('react').checked=!!c?.react;$('signature').value=c?.signature||'';drawPicker(c);$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
+  $('react').checked=!!c?.react;$('signature').value=c?.signature||'';drawPicker(c);previews.forEach(show=>show());$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
 }
 const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,'👌','🙏','💯','⚡','🏆','😍','🤯'];
 function drawPicker(c){
@@ -165,6 +165,26 @@ function drawPicker(c){
       if(next.length)act('emojis',next.join(' '));else toast('Keep at least one, or untick reactions')};
     return b}));
 }
+const TAGS=[['b','Bold'],['i','Italic'],['u','Underline'],['s','Strike'],['blockquote','Quote'],['tg-spoiler','Spoiler'],['code','Code']];
+const previews=['signature','reply-audio','reply-media'].map(id=>{
+  const box=$(id),bar=el('div','','row'),view=el('div','','bubble');
+  const show=()=>{
+    view.hidden=!box.value;
+    view.innerHTML=box.value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/&lt;(\/?(?:b|i|u|s|blockquote|tg-spoiler|code))>/g,'<$1>');
+  };
+  bar.style.marginBottom='.4rem';view.style.marginBottom='.8rem';
+  bar.append(...TAGS.map(([tag,name])=>{
+    const b=el('button',name,'mini');b.type='button';
+    b.onclick=()=>{
+      const from=box.selectionStart,to=box.selectionEnd,picked=box.value.slice(from,to)||box.value;
+      const all_=from===to,start=all_?0:from,end=all_?box.value.length:to;
+      if(!picked){toast('Write your text first');return}
+      box.setRangeText(`<${tag}>${picked}</${tag}>`,start,end,'end');box.focus();show();
+    };
+    return b}));
+  box.parentNode.before(bar);box.parentNode.after(view);box.oninput=show;
+  return show;
+});
 async function saveReplies(){
   if(await api('/api/action',{kind:'replies',bot:$('bot').value,chat:$('chat').value,audio:$('reply-audio').value,media:$('reply-media').value})){toast('Saved');refresh()}
 }
