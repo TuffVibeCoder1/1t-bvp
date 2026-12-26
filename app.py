@@ -1,4 +1,4 @@
-import getpass, json, os, random, secrets, sys, threading, time, uuid
+import getpass, html, json, logging, re, subprocess, os, random, secrets, sys, threading, time, uuid
 from collections import deque
 from pathlib import Path
 
@@ -13,6 +13,24 @@ EMOJIS = ["👍", "❤", "🔥", "🎉", "👏", "😁", "🤩"]
 lock = threading.RLock()
 posts, errors = {}, {}
 me = psutil.Process()
+ALLOWED = EMOJIS + ["👌", "🙏", "💯", "⚡", "🏆", "😍", "🤯"]
+events = deque(maxlen=200)
+log = logging.getLogger("panel")
+
+
+class Memory(logging.Handler):
+    def emit(self, record):
+        events.append(self.format(record))
+
+
+handler = Memory()
+handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+log.addHandler(handler)
+log.setLevel(logging.INFO)
+
+
+def feed(bot_id, chat):
+    return posts.setdefault((bot_id, chat), deque(maxlen=30))
 
 
 def load(path, default):
@@ -59,14 +77,20 @@ def poll(bot_id):
         bot = bots[bot_id]
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
-                         allowed_updates=["channel_post"])
+                         allowed_updates=["channel_post", "message_reaction_count"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)
+            log.error("%s: %s", bot["name"], e)
             time.sleep(5)
             continue
         for u in updates:
             offset = u["update_id"] + 1
+            count = u.get("message_reaction_count")
+            if count:
+                for item in feed(bot_id, str(count["chat"]["id"])):
+                    if item["id"] == count["message_id"]:
+                        item["reactions"] = sum(r["total_count"] for r in count["reactions"])
             p = u.get("channel_post")
             if not p:
                 continue
@@ -74,12 +98,12 @@ def poll(bot_id):
             channel = bot["channels"].get(chat)
             if not channel:
                 continue
-            posts.setdefault((bot_id, chat), deque(maxlen=30)).appendleft(
-                {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]"})
+            feed(bot_id, chat).appendleft(
+                {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]", "reactions": 0})
             if channel.get("react"):
                 try:
                     tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=p["message_id"],
-                       reaction=[{"type": "emoji", "emoji": random.choice(EMOJIS)}])
+                       reaction=[{"type": "emoji", "emoji": random.choice(channel.get("emojis") or EMOJIS)}])
                 except RuntimeError as e:
                     errors[bot_id] = str(e)
 
@@ -103,7 +127,7 @@ def guard():
 
 
 LOGIN = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>1TB-VP</title>
-<style>:root{--bg:#040706;--card:#0b1411;--ink:#e8f5ee;--a:#1ed08a;--on:#032016}:root[data-theme=blue]{--bg:#eef3fc;--card:#fff;--ink:#10203d;--a:#1c62f2;--on:#fff}
+<style>:root{--bg:#040706;--card:#0b1411;--ink:#e8f5ee;--a:#1ed08a;--on:#032016}:root[data-theme=aurora]{--bg:#120a2a;--card:#1d1240;--ink:#f4efff;--a:#ff5fa2;--on:#22041a}:root[data-theme=blue]{--bg:#eef3fc;--card:#fff;--ink:#10203d;--a:#1c62f2;--on:#fff}
 body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px system-ui;background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--a) 30%,transparent),transparent 55%),var(--bg);color:var(--ink)}
 form{background:var(--card);padding:2rem;border-radius:20px;border:1px solid var(--a);width:min(18rem,80vw);display:grid;gap:.8rem}
 h1{margin:0;color:var(--a)}input,button{font:inherit;padding:.7rem;border-radius:10px;border:1px solid var(--a);background:none;color:inherit}button{background:var(--a);color:var(--on);font-weight:700}</style>
@@ -134,6 +158,22 @@ def stats():
     return jsonify(cpu=psutil.cpu_percent(0.3), ram=[ram.used, ram.total], disk=[disk.used, disk.total],
                    panel_ram=me.memory_info().rss, panel_cpu=me.cpu_percent() / psutil.cpu_count(),
                    uptime=time.time() - psutil.boot_time())
+
+
+@app.get("/api/logs")
+def logs():
+    try:
+        out = subprocess.run(["journalctl", "-n", "80", "--no-pager"],
+                             capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        out = ""
+    if not out.strip():
+        try:
+            with open("/var/log/syslog", errors="replace") as f:
+                out = "".join(deque(f, 80))
+        except OSError:
+            out = "No system log is readable here (common in containers)."
+    return jsonify(system=out, panel="\n".join(events) or "No panel events yet.")
 
 
 @app.get("/api/bots")
@@ -170,6 +210,8 @@ def action():
         return jsonify(error="Choose a bot"), 400
     kind, chat, value = d.get("kind"), str(d.get("chat", "")).strip(), str(d.get("value", "")).strip()
     token = bot["token"]
+    if kind not in ("posts", "stats"):
+        log.info("%s: %s %s", bot["name"], kind, chat)
     try:
         if kind == "remove":
             with lock:
@@ -202,7 +244,26 @@ def action():
         elif kind == "description":
             tg(token, "setChatDescription", chat_id=chat, description=value)
         elif kind == "post":
-            tg(token, "sendMessage", chat_id=chat, text=value)
+            extra = {}
+            link, label = d.get("url", "").strip(), d.get("label", "").strip()
+            if link.startswith("https://") and label:
+                extra["reply_markup"] = {"inline_keyboard": [[{"text": label, "url": link}]]}
+            sent = tg(token, "sendMessage", chat_id=chat, text=value, parse_mode="HTML", **extra)
+            # bots get no update for their own posts, so add it to the feed here
+            feed(d["bot"], chat).appendleft({"id": sent["message_id"], "text": sent["text"], "reactions": 0})
+        elif kind == "emojis":
+            with lock:
+                bot["channels"][chat]["emojis"] = [x for x in value.split() if x in ALLOWED]
+                save(BOTS, bots)
+        elif kind == "stats":
+            c = tg(token, "getChat", chat_id=chat)
+            seen = posts.get((d["bot"], chat), [])
+            return jsonify(result={
+                "title": c.get("title"), "username": c.get("username"), "id": c["id"],
+                "description": c.get("description", ""),
+                "members": tg(token, "getChatMemberCount", chat_id=chat),
+                "admins": len(tg(token, "getChatAdministrators", chat_id=chat)),
+                "posts": len(seen), "reactions": sum(x["reactions"] for x in seen)})
         elif kind in ("ban", "unban"):
             extra = {"only_if_banned": True} if kind == "unban" else {}
             tg(token, kind + "ChatMember", chat_id=chat, user_id=int(value), **extra)

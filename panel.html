@@ -5,6 +5,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#040706;--card:#0b1411;--line:#1b3128;--ink:#e8f5ee;--dim:#83a294;--a:#1ed08a;--on:#032016;color-scheme:dark}
+:root[data-theme=aurora]{--bg:#120a2a;--card:#1d1240cc;--line:#4a2f85;--ink:#f4efff;--dim:#b9a8e6;--a:#ff5fa2;--on:#22041a}
+:root[data-theme=aurora] body{background:radial-gradient(circle at 0 0,#7b2ff766,transparent 45%),radial-gradient(circle at 100% 30%,#00d4ff44,transparent 45%),radial-gradient(circle at 40% 100%,#ff8a0044,transparent 45%),var(--bg);background-attachment:fixed}
+:root[data-theme=aurora] .gauges .card:nth-child(2){--a:#3ee6ff}:root[data-theme=aurora] .gauges .card:nth-child(3){--a:#ffc247}
 :root[data-theme=blue]{--bg:#eef3fc;--card:#fff;--line:#d5e0f3;--ink:#10203d;--dim:#5b6c8c;--a:#1c62f2;--on:#fff;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;font:14px Sora,system-ui,sans-serif;background:radial-gradient(circle at 80% -10%,color-mix(in srgb,var(--a) 18%,transparent),transparent 45%),var(--bg);color:var(--ink);display:flex;min-height:100vh}
@@ -28,12 +31,19 @@ h1{margin:0 0 1rem}h3{margin:0 0 .8rem}
 small,.dim{color:var(--dim)}
 svg{width:100%;height:5rem}polyline{fill:none;stroke:var(--a);stroke-width:2;vector-effect:non-scaling-stroke}
 .item{padding:.7rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.tg{background:linear-gradient(135deg,#5b8f7b,#7a6fb0);border-radius:18px;overflow:hidden;margin-bottom:1rem}
+.tg header{background:var(--bg);padding:.8rem 1rem}
+.msgs{max-height:20rem;overflow:auto;padding:1rem;display:flex;flex-direction:column-reverse;gap:.5rem}
+.bubble{background:#fff;color:#111;border-radius:14px 14px 14px 3px;padding:.6rem .8rem;max-width:85%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble blockquote{border-left:3px solid #4a90d9;margin:0;padding-left:.5rem}tg-spoiler{background:#999}
+textarea{font:inherit;width:100%;min-height:5rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;padding:.6rem}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;font-size:12px}
 [hidden]{display:none!important}
 #toast{position:fixed;right:1rem;bottom:1rem;background:var(--card);border:1px solid var(--a);border-radius:12px;padding:.8rem 1rem}
 @media(max-width:40rem){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;border:0}nav b{width:100%;margin:0}main{padding:1rem}}
 </style>
 <nav><b>1TB-VP</b>
-<button data-page="dash">Dashboard</button><button data-page="bots">Bots</button><button data-page="channels">Channels</button><button data-page="settings">Settings</button></nav>
+<button data-page="dash">Dashboard</button><button data-page="bots">Bots</button><button data-page="channels">Channels</button><button data-page="logs">Logs</button><button data-page="settings">Settings</button></nav>
 <main>
 <div data-view="dash"><h1>Dashboard</h1>
 <div class="gauges" id="gauges"></div>
@@ -46,15 +56,25 @@ svg{width:100%;height:5rem}polyline{fill:none;stroke:var(--a);stroke-width:2;vec
 <div data-view="channels" hidden><h1>Channels</h1>
 <div class="card"><div class="row"><select id="bot" onchange="fill()"></select><select id="chat" onchange="mark();$('out').replaceChildren()"></select></div>
 <p class="row"><input id="newchat" placeholder="@channelname or -100… ID"><button onclick="act('connect')">Connect channel</button></p><small id="err"></small></div>
-<div class="row" style="margin-bottom:1rem"><button data-tab="edit">Edit</button><button data-tab="post">Post</button><button data-tab="people">Members</button><button data-tab="auto">Automation</button></div>
+<div class="tg"><header><b id="tg-title">No channel selected</b><br><small id="tg-sub"></small></header><div class="msgs" id="msgs"></div></div>
+<div class="row" style="margin-bottom:1rem"><button data-tab="stats">Statistics</button><button data-tab="edit">Edit</button><button data-tab="post">Post</button><button data-tab="people">Members</button><button data-tab="auto">Automation</button></div>
+<div class="card" data-panel="stats"><h3>Channel statistics</h3><div id="statbox"></div></div>
 <div class="card" data-panel="edit"><h3>Name and description</h3><div class="row"><input id="v-edit" placeholder="New text"><button onclick="go('title','edit')">Rename</button><button onclick="go('description','edit')">Set description</button></div></div>
-<div class="card" data-panel="post"><h3>Publish to channel</h3><div class="row"><input id="v-post" placeholder="Message"><button class="go" onclick="go('post','post')">Send post</button></div></div>
+<div class="card" data-panel="post"><h3>Publish to channel</h3><textarea id="v-post" placeholder="Write your message" oninput="draw()"></textarea>
+<p class="row"><select id="font" onchange="draw()"><option value="">Normal font</option><option value="bold">Bold sans</option><option value="script">Script</option><option value="gothic">Gothic</option><option value="mono">Typewriter</option></select>
+<select id="style" onchange="draw()"><option value="">No style</option><option value="b">Bold</option><option value="i">Italic</option><option value="u">Underline</option><option value="s">Strikethrough</option><option value="blockquote">Quote</option><option value="tg-spoiler">Spoiler</option><option value="code">Code</option></select>
+<select id="frame" onchange="draw()"><option value="">No decoration</option><option value="✨">Sparkles</option><option value="🔥">Fire</option><option value="💎">Diamonds</option><option value="━━━━━━━━">Lines</option></select></p>
+<p class="row"><input id="label" placeholder="Button text (optional)"><input id="url" placeholder="https:// button link"></p>
+<small>Preview</small><div class="bubble" id="preview"></div><p><button class="go" onclick="act('post',compose())">Send post</button></p></div>
 <div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
-<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p><button onclick="act('posts')">Show new posts</button></p></div>
+<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p class="dim">Emojis the bot picks from, separated by spaces: 👍 ❤ 🔥 🎉 👏 😁 🤩 👌 🙏 💯 ⚡ 🏆 😍 🤯</p><div class="row"><input id="v-auto" placeholder="🔥 ❤ 🎉"><button onclick="go('emojis','auto')">Save emojis</button></div></div>
 <div id="out"></div></div>
 
+<div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
+<div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
+
 <div data-view="settings" hidden><h1>Settings</h1>
-<div class="card"><h3>Theme</h3><div class="row"><button data-theme-set="green">Black and emerald</button><button data-theme-set="blue">White and blue</button></div></div>
+<div class="card"><h3>Theme</h3><div class="row"><button data-theme-set="aurora">Colorful aurora</button><button data-theme-set="green">Black and emerald</button><button data-theme-set="blue">White and blue</button></div></div>
 <div class="card"><h3>Login and port</h3><p class="dim">On your server, run <code>python app.py setup</code>, then restart the panel.</p></div></div>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -67,7 +87,7 @@ function pick(attr,view,name){
   all(`[data-${attr}]`).forEach(b=>b.classList.toggle('on',b.dataset[attr]===name));
   all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
 }
-all('[data-page]').forEach(b=>b.onclick=()=>pick('page','view',b.dataset.page));
+all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs()});
 all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
 function theme(n){
   document.documentElement.dataset.theme=n;
@@ -113,14 +133,14 @@ function fill(){
   $('err').textContent=b?(b.error||''):'Add a bot first.';
   $('out').replaceChildren();mark();
 }
-function mark(){$('react').checked=!!bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value]?.react}
+function mark(){loadChat();$('react').checked=!!bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value]?.react}
 async function addBot(){if(await api('/api/bots',{token:$('token').value})){$('token').value='';toast('Bot added');refresh()}}
 function show(title,rows){
   const c=el('div','','card');c.append(el('h3',title),...rows.map(r=>el('div',r,'item')));
   $('out').replaceChildren(c);
 }
 async function act(kind,value){
-  const d=await api('/api/action',{kind,value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
+  const d=await api('/api/action',{kind,value,url:$('url').value,label:$('label').value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
   if(!d){mark();return}
   if(kind==='info')show(`${d.result.members} members`,d.result.admins.map(a=>`${a.name} (ID ${a.id}), ${a.status}. ${a.rights.map(r=>r.slice(4).replaceAll('_',' ')).join(', ')}`));
   else if(kind==='posts')show('New posts',d.result.length?d.result.map(p=>p.text):['No new posts yet.']);
@@ -128,6 +148,30 @@ async function act(kind,value){
 }
 const go=(kind,tab)=>act(kind,$('v-'+tab).value);
 let saved;try{saved=localStorage.theme}catch{}
-theme(saved||'green');pick('page','view','dash');pick('tab','panel','edit');
+const bases={bold:[0x1D5D4,0x1D5EE],script:[0x1D4D0,0x1D4EA],gothic:[0x1D56C,0x1D586],mono:[0x1D670,0x1D68A]};
+function compose(){
+  let t=$('v-post').value;const f=bases[$('font').value],s=$('style').value,d=$('frame').value;
+  if(f)t=t.replace(/[A-Za-z]/g,c=>String.fromCodePoint(c<'a'?f[0]+c.charCodeAt(0)-65:f[1]+c.charCodeAt(0)-97));
+  t=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  if(s&&t)t=`<${s}>${t}</${s}>`;
+  return d?`${d}\n${t}\n${d}`:t;
+}
+function draw(){$('preview').innerHTML=compose()}
+const chatBody=kind=>({kind,bot:$('bot').value,chat:$('chat').value});
+async function loadFeed(){
+  if(!$('chat').value){$('msgs').replaceChildren();return}
+  const d=await api('/api/action',chatBody('posts'));if(!d)return;
+  $('msgs').replaceChildren(...d.result.map(p=>el('div',p.text+(p.reactions?`\n❤ ${p.reactions}`:''),'bubble')));
+}
+async function loadChat(){
+  $('tg-title').textContent='No channel selected';$('tg-sub').textContent='';$('statbox').replaceChildren();loadFeed();
+  if(!$('chat').value)return;
+  const d=await api('/api/action',chatBody('stats'));if(!d)return;const r=d.result;
+  $('tg-title').textContent=r.title;$('tg-sub').textContent=`${r.members} subscribers. ${r.description}`;
+  $('statbox').replaceChildren(...[['Subscribers',r.members],['Admins',r.admins],['Recent posts seen',r.posts],['Reactions on them',r.reactions],['Username',r.username?'@'+r.username:'Private'],['Channel ID',r.id]].map(([k,v])=>el('div',`${k}: ${v}`,'item')));
+}
+async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
+setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);
+theme(saved||'aurora');pick('page','view','dash');pick('tab','panel','stats');draw();
 stats();setInterval(stats,3000);refresh();
 </script>
