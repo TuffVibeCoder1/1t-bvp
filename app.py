@@ -13,7 +13,8 @@ EMOJIS = ["👍", "❤", "🔥", "🎉", "👏", "😁", "🤩"]
 lock = threading.RLock()
 posts, errors = {}, {}
 me = psutil.Process()
-ALLOWED = EMOJIS + ["👌", "🙏", "💯", "⚡", "🏆", "😍", "🤯"]
+ALLOWED = EMOJIS + ["👌", "🙏", "💯", "⚡", "🏆", "😍", "🤯",
+                    "🍾", "💊", "💘", "❤‍🔥", "🎃", "☃", "🌭", "🤣", "😭", "🎄"]
 events = deque(maxlen=200)
 log = logging.getLogger("panel")
 
@@ -421,7 +422,8 @@ def action():
         elif kind == "emojis":
             with lock:
                 clean = value.replace("\ufe0f", "")  # phones send a heart with this extra mark
-                chosen = [x for x in ALLOWED if x in clean]
+                found = set(re.findall("|".join(sorted(ALLOWED, key=len, reverse=True)), clean))
+                chosen = [x for x in ALLOWED if x in found]
                 if not chosen:
                     return jsonify(error="None of those emojis are on the list"), 400
                 bot["channels"][chat].update(emojis=chosen, react=True)

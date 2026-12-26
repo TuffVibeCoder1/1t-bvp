@@ -156,7 +156,7 @@ function mark(){
   loadChat();const c=bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value];
   $('react').checked=!!c?.react;$('signature').value=c?.signature||'';drawPicker(c);previews.forEach(show=>show());$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
 }
-const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,'👌','🙏','💯','⚡','🏆','😍','🤯'];
+const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,'👌','🙏','💯','⚡','🏆','😍','🤯','🍾','💊','💘','❤‍🔥','🎃','☃','🌭','🤣','😭','🎄'];
 function drawPicker(c){
   const chosen=c?.emojis||DEFAULTS;
   $('picker').replaceChildren(...CHOICES.map(e=>{
