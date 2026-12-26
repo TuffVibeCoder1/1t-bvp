@@ -27,6 +27,7 @@
 | 🎵 **Audio and scheduling** | Send MP3, M4A or voice (OGG) now or at a set time |
 | ✍️ **Auto caption** | Adds your own text under each new song or media post |
 | 💬 **Auto replies** | Your own message after each new song or media post |
+| 📋 **Copy settings** | Put one channel’s automation on another, or on all |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start

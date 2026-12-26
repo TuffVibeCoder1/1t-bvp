@@ -405,6 +405,21 @@ def action():
             # bots get no update for their own posts, so add it to the feed here
             feed(d["bot"], chat).appendleft({"id": sent["message_id"], "text": sent["text"], "reactions": 0})
             on_post(d["bot"], chat, sent)
+        elif kind == "copy":
+            keys = ("react", "emojis", "signature", "reply_audio", "reply_media")
+            to = d.get("to")
+            with lock:
+                source = {k: bot["channels"][chat][k] for k in keys if k in bot["channels"][chat]}
+                # never onto the same channel under another bot, or it would answer every post twice
+                chosen = [c for i, b in bots.items() for cid, c in b["channels"].items()
+                          if cid != chat and to in ("all", f"{i}:{cid}")]
+                if not chosen:
+                    return jsonify(error="Choose another channel"), 400
+                for c in chosen:
+                    for k in keys:
+                        c.pop(k, None)
+                    c.update(source, react=source.get("react", False))
+                save(BOTS, bots)
         elif kind == "replies":
             audio = str(d.get("audio", "")).strip()
             media = str(d.get("media", "")).strip()
