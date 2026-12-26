@@ -7,7 +7,18 @@
 :root{--bg:#080b12;--card:#111622;--soft:#171d2c;--line:#ffffff14;--ink:#eef1f8;--dim:#8c95ab;--a:#34d399;--a2:#22d3ee;--on:#04130d;--chat:#0c101a;--bubble:#1b2334;color-scheme:dark}
 :root[data-theme=aurora]{--bg:#0c0a1a;--card:#15122a;--soft:#1d1938;--a:#a78bfa;--a2:#f472b6;--on:#140b2c;--chat:#100d22;--bubble:#231e44}
 :root[data-theme=blue]{--bg:#f4f6fb;--card:#fff;--soft:#f0f3fa;--line:#0f1b3514;--ink:#111a2e;--dim:#66718a;--a:#2563eb;--a2:#06b6d4;--on:#fff;--chat:#e9eef8;--bubble:#fff;color-scheme:light}
-:root[data-theme=blue] .card{box-shadow:0 12px 30px -24px #1d3a7a55}
+:root[data-theme=candy] .card,:root[data-theme=blue] .card{box-shadow:0 12px 30px -24px #1d3a7a55}
+:root[data-theme=ocean]{--bg:#04131f;--card:#0a2033;--soft:#102b42;--a:#38bdf8;--a2:#2dd4bf;--on:#031520;--chat:#061a2a;--bubble:#123149}
+:root[data-theme=sunset]{--bg:#170b12;--card:#24121c;--soft:#301a26;--a:#fb923c;--a2:#f43f5e;--on:#220a05;--chat:#1c0e16;--bubble:#36202c}
+:root[data-theme=crimson]{--bg:#10060a;--card:#1c0b12;--soft:#28111a;--a:#f43f5e;--a2:#be123c;--on:#fff;--chat:#15080d;--bubble:#301520}
+:root[data-theme=gold]{--bg:#0a0907;--card:#14120d;--soft:#1e1b13;--a:#fbbf24;--a2:#d97706;--on:#1c1302;--chat:#0f0d09;--bubble:#262216}
+:root[data-theme=mono]{--bg:#0b0b0c;--card:#151517;--soft:#202023;--a:#f4f4f5;--a2:#a1a1aa;--on:#111113;--chat:#101012;--bubble:#27272a}
+:root[data-theme=candy]{--bg:#fff4fa;--card:#fff;--soft:#fdeaf4;--line:#4a0d2e14;--ink:#341226;--dim:#8a5a74;--a:#db2777;--a2:#9333ea;--on:#fff;--chat:#fbe3f0;--bubble:#fff;color-scheme:light}
+@property --a{syntax:'<color>';inherits:true;initial-value:#34d399}
+@property --a2{syntax:'<color>';inherits:true;initial-value:#22d3ee}
+:root[data-theme=rgb]{--a:#ff4d6d;--a2:#ffb020;--on:#0a0a0f;animation:rgb 9s linear infinite}
+@keyframes rgb{0%,100%{--a:#ff4d6d;--a2:#ffb020}25%{--a:#ffd60a;--a2:#38e07b}50%{--a:#2ee6a6;--a2:#38bdf8}75%{--a:#5b8cff;--a2:#d65cff}}
+@media(prefers-reduced-motion:reduce){:root[data-theme=rgb]{animation:none}}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.55 Inter,system-ui,sans-serif;color:var(--ink);display:flex;min-height:100vh;background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in srgb,var(--a) 14%,transparent),transparent),radial-gradient(45rem 30rem at -10% 110%,color-mix(in srgb,var(--a2) 9%,transparent),transparent),var(--bg);background-attachment:fixed}
 nav{width:15rem;flex:none;height:100vh;position:sticky;top:0;padding:1.4rem .9rem;border-right:1px solid var(--line);background:color-mix(in srgb,var(--card) 65%,transparent);backdrop-filter:blur(16px);display:flex;flex-direction:column;gap:.25rem}
@@ -63,7 +74,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <main>
 <div data-view="dash"><h1>Dashboard</h1>
 <div class="gauges" id="gauges"></div>
-<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div></div>
+<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div>
+<div class="card"><h3>Theme</h3><p><button class="go" id="next-theme">🎨 Change theme</button></p><div class="row"><button data-theme-set="aurora">Aurora</button><button data-theme-set="green">Emerald</button><button data-theme-set="blue">White and blue</button><button data-theme-set="ocean">Ocean</button><button data-theme-set="sunset">Sunset</button><button data-theme-set="crimson">Crimson</button><button data-theme-set="gold">Black and gold</button><button data-theme-set="mono">Monochrome</button><button data-theme-set="candy">Candy (light)</button><button data-theme-set="rgb">RGB</button></div></div>
+<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" onclick="power('stop',this)">Stop</button></div></div>
+<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div></div>
 
 <div data-view="bots" hidden><h1>Bots</h1>
 <div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
@@ -103,9 +117,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
 
 <div data-view="settings" hidden><h1>Settings</h1>
-<div class="card"><h3>Theme</h3><div class="row"><button data-theme-set="aurora">Colorful aurora</button><button data-theme-set="green">Black and emerald</button><button data-theme-set="blue">White and blue</button></div></div>
-<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" onclick="power('stop',this)">Stop</button></div></div>
-<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div>
 <div class="card"><h3>Login and port</h3><p class="dim">On your server, run <code>python app.py setup</code>, then restart the panel.</p></div></div>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -126,6 +137,10 @@ function theme(n){
   all('[data-theme-set]').forEach(b=>b.classList.toggle('on',b.dataset.themeSet===n));
 }
 all('[data-theme-set]').forEach(b=>b.onclick=()=>theme(b.dataset.themeSet));
+$('next-theme').onclick=()=>{
+  const names=[...all('[data-theme-set]')].map(b=>b.dataset.themeSet);
+  theme(names[(names.indexOf(document.documentElement.dataset.theme)+1)%names.length]);
+};
 async function api(url,body){
   const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===401){location='/login';return}
