@@ -72,13 +72,29 @@ def tg(token, method, files=None, **params):
     return r["result"]
 
 
+def usable(token, chat, channel):
+    """The saved emojis, limited to what the chat allows."""
+    wanted = channel.get("emojis") or EMOJIS
+    allowed = tg(token, "getChat", chat_id=chat).get("available_reactions")
+    if allowed is None:  # every standard emoji is allowed
+        return wanted
+    ok = [x["emoji"] for x in allowed if x["type"] == "emoji"]
+    if not ok:
+        raise RuntimeError("Emoji reactions are turned off in this chat")
+    return [x for x in wanted if x in ok] or ok
+
+
+ignored = set()
+
+
 def poll(bot_id):
     offset = 0
     while bot_id in bots:
         bot = bots[bot_id]
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
-                         allowed_updates=["channel_post", "edited_channel_post", "message_reaction_count"])
+                         allowed_updates=["channel_post", "edited_channel_post", "message", "edited_message",
+                                          "message_reaction_count"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)
@@ -92,24 +108,28 @@ def poll(bot_id):
                 for item in feed(bot_id, str(count["chat"]["id"])):
                     if item["id"] == count["message_id"]:
                         item["reactions"] = sum(r["total_count"] for r in count["reactions"])
-            edit = u.get("edited_channel_post")
+            edit = u.get("edited_channel_post") or u.get("edited_message")
             if edit:
                 for item in feed(bot_id, str(edit["chat"]["id"])):
                     if item["id"] == edit["message_id"]:
                         item["text"] = edit.get("text") or edit.get("caption") or "[media]"
-            p = u.get("channel_post")
+            p = u.get("channel_post") or u.get("message")
             if not p:
                 continue
             chat = str(p["chat"]["id"])
             channel = bot["channels"].get(chat)
             if not channel:
+                if p["chat"]["type"] != "private" and (bot_id, chat) not in ignored:
+                    ignored.add((bot_id, chat))
+                    log.info("%s saw a message in %s (%s), which is not connected",
+                             bot["name"], p["chat"].get("title"), chat)
                 continue
             feed(bot_id, chat).appendleft(
                 {"id": p["message_id"], "text": p.get("text") or p.get("caption") or "[media]", "reactions": 0, "media": "text" not in p})
             if channel.get("react"):
                 try:
                     tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=p["message_id"],
-                       reaction=[{"type": "emoji", "emoji": random.choice(channel.get("emojis") or EMOJIS)}])
+                       reaction=[{"type": "emoji", "emoji": random.choice(usable(bot["token"], chat, channel))}])
                 except RuntimeError as e:
                     errors[bot_id] = str(e)
 
@@ -120,10 +140,15 @@ jobs = {}
 def backfill(bot_id, chat, first, last):
     bot, key = bots[bot_id], (bot_id, chat)
     done = skipped = 0
+    try:
+        choices = usable(bot["token"], chat, bot["channels"][chat])
+    except RuntimeError as e:
+        jobs.pop(key, None)
+        log.error("%s: %s", bot["name"], e)
+        return
     for message_id in range(last, first - 1, -1):
         if key not in jobs or bot_id not in bots:
             break
-        choices = bot["channels"][chat].get("emojis") or EMOJIS
         while True:
             try:
                 tg(bot["token"], "setMessageReaction", chat_id=chat, message_id=message_id,
@@ -287,7 +312,11 @@ def action():
             feed(d["bot"], chat).appendleft({"id": sent["message_id"], "text": sent["text"], "reactions": 0})
         elif kind == "emojis":
             with lock:
-                bot["channels"][chat]["emojis"] = [x for x in value.split() if x in ALLOWED]
+                clean = value.replace("\ufe0f", "")  # phones send a heart with this extra mark
+                chosen = [x for x in ALLOWED if x in clean]
+                if not chosen:
+                    return jsonify(error="None of those emojis are on the list"), 400
+                bot["channels"][chat]["emojis"] = chosen
                 save(BOTS, bots)
         elif kind == "backfill":
             key = (d["bot"], chat)
