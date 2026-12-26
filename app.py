@@ -521,6 +521,8 @@ def action():
 
 import extras
 extras.init(sys.modules[__name__])
+import ops
+ops.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
@@ -533,6 +535,7 @@ if __name__ == "__main__":
         for i in list(bots):
             threading.Thread(target=poll, args=(i,), daemon=True).start()
         extras.start()
+        ops.start()
         from waitress import serve
         print(f"Panel on port {cfg['port']}")
         serve(app, host="0.0.0.0", port=cfg["port"], threads=8)
