@@ -24,6 +24,7 @@
 | 🤖 **Multi-bot** | Connect up to 20 bots |
 | 📢 **Channel control** | Rename, edit the description, post, manage admins, ban and unban |
 | 🎲 **Auto reactions** | A random emoji on every new channel post |
+| 🎵 **Audio and scheduling** | Send MP3, M4A or voice (OGG) now or at a set time |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start

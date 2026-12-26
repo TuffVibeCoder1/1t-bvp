@@ -1,15 +1,19 @@
-"""Schedule, post manager, media, polls and Admin-Bot."""
+"""Schedule, post manager, media, audio, polls and Admin-Bot."""
 import threading, time, uuid
+from pathlib import Path
 import psutil
 from flask import jsonify, request, send_file
 
 core = admin_thread = None
+# extension -> (Telegram type, content type)
+AUDIO = {".mp3": ("audio", "audio/mpeg"), ".m4a": ("audio", "audio/mp4"), ".ogg": ("voice", "audio/ogg")}
 
 
 def init(c):
-    global core, SCHEDULE, ADMIN, schedule, admin
+    global core, SCHEDULE, ADMIN, UPLOADS, schedule, admin
     core = c
     SCHEDULE, ADMIN = c.BASE / "schedule.json", c.BASE / "admin.json"
+    UPLOADS = c.BASE / "uploads"
     schedule, admin = c.load(SCHEDULE, {}), c.load(ADMIN, {})
     c.app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
     c.app.add_url_rule("/extras.js", view_func=lambda: send_file(c.BASE / "extras.js"), endpoint="js")
@@ -42,8 +46,9 @@ def extra():
     try:
         if kind == "cancel":
             with core.lock:
-                schedule.pop(d.get("id"), None)
+                job = schedule.pop(d.get("id"), None)
                 core.save(SCHEDULE, schedule)
+            discard(job)
         elif kind == "admin-save":
             token, owner = d.get("token", "").strip(), int(d.get("owner"))
             if any(b["token"] == token for b in core.bots.values()):
@@ -89,19 +94,59 @@ def extra():
     return jsonify(ok=True)
 
 
+def classify(f):
+    """The Telegram type and content type for an uploaded file."""
+    if f and Path(f.filename or "").suffix.lower() in AUDIO:
+        return AUDIO[Path(f.filename).suffix.lower()]
+    if f and f.mimetype.startswith("image/"):
+        return "photo", f.mimetype
+    if f and f.mimetype.startswith("video/"):
+        return "video", f.mimetype
+    raise RuntimeError("Choose a photo, video or audio file (MP3, M4A or OGG)")
+
+
+def send_file_to(bot_id, chat, kind, name, stream, mimetype, caption):
+    sent = core.tg(target(bot_id, chat), "send" + kind.title(), files={kind: (name, stream, mimetype)},
+                   chat_id=chat, caption=caption, parse_mode="HTML")
+    remember(bot_id, chat, sent, f"[{kind}] {sent.get('caption', '')}", True)
+
+
 def media():
     f, form = request.files.get("file"), request.form
+    bot_id, chat, caption = form.get("bot"), form.get("chat"), form.get("caption", "")
     try:
-        token = target(form.get("bot"), form.get("chat"))
-        if not f or not f.mimetype.startswith(("image/", "video/")):
-            raise RuntimeError("Choose a photo or video")
-        kind = "photo" if f.mimetype.startswith("image/") else "video"
-        sent = core.tg(token, "send" + kind.title(), files={kind: (f.filename, f.stream, f.mimetype)},
-                       chat_id=form["chat"], caption=form.get("caption", ""), parse_mode="HTML")
-    except RuntimeError as e:
+        target(bot_id, chat)
+        kind, mimetype = classify(f)
+        if "at" not in form:
+            send_file_to(bot_id, chat, kind, f.filename, f.stream, mimetype, caption)
+        else:
+            at = float(form["at"])
+            if not at > time.time():
+                raise RuntimeError("Pick a future time")
+            job_id = uuid.uuid4().hex[:8]
+            stored = job_id + Path(f.filename).suffix.lower()
+            UPLOADS.mkdir(mode=0o700, exist_ok=True)
+            f.save(UPLOADS / stored)
+            with core.lock:
+                schedule[job_id] = {"bot": bot_id, "chat": chat, "text": caption, "at": at, "file": stored,
+                                    "name": f.filename, "kind": kind, "mime": mimetype}
+                core.save(SCHEDULE, schedule)
+    except (RuntimeError, ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
-    remember(form["bot"], form["chat"], sent, f"[{kind}] {sent.get('caption', '')}", True)
+    core.log.info("Panel action: %s %s", "schedule" if "at" in form else "send", kind)
     return jsonify(ok=True)
+
+
+def discard(job):
+    if job and job.get("file"):
+        (UPLOADS / job["file"]).unlink(missing_ok=True)
+
+
+def run_job(job):
+    if not job.get("file"):
+        return post(job["bot"], job["chat"], job["text"])
+    with open(UPLOADS / job["file"], "rb") as stream:
+        send_file_to(job["bot"], job["chat"], job["kind"], job["name"], stream, job["mime"], job["text"])
 
 
 def status():
@@ -172,10 +217,11 @@ def timer_loop():
                     schedule.pop(key, None)
                     core.save(SCHEDULE, schedule)
                 try:
-                    post(job["bot"], job["chat"], job["text"])
-                except RuntimeError as e:
+                    run_job(job)
+                except (RuntimeError, OSError) as e:
                     core.log.error("Scheduled post failed: %s", e)
                     tell(f"Scheduled post failed: {e}")
+                discard(job)
         problems = {f"{k} is above 90%" for k, v in status().items() if v > 90}
         problems |= {f"{core.bots[i]['name']}: {e}" for i, e in list(core.errors.items()) if i in core.bots}
         for p in problems - active:
