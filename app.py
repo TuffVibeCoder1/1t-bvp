@@ -86,7 +86,28 @@ def usable(token, chat, channel):
 
 
 ignored = set()
-albums = deque(maxlen=100)
+handled = deque(maxlen=200)
+SETTINGS = ("react", "emojis", "signature", "reply_audio", "reply_media")
+
+
+def settings_of(channel):
+    return {k: channel[k] for k in SETTINGS if k in channel}
+
+
+def apply_settings(channel, settings):
+    for k in SETTINGS:
+        channel.pop(k, None)
+    channel.update(settings)
+    channel.setdefault("react", False)
+
+
+def claim(*key):
+    """True only for the first caller, so bots sharing a channel don't repeat each other."""
+    with lock:
+        if key in handled:
+            return False
+        handled.append(key)
+        return True
 
 
 STYLES = {"b": "bold", "i": "italic", "u": "underline", "s": "strikethrough",
@@ -167,14 +188,11 @@ def on_post(bot_id, chat, message):
     else:
         return
     group = message.get("media_group_id")  # an album arrives as several messages
-    if group:
-        if (bot_id, chat, group) in albums:  # one edit and one reply per album
-            return
-        albums.append((bot_id, chat, group))
+    post_key = group or message_id  # one edit and one reply per post or album
     # only channel posts can be edited, not members' messages in a group
-    if channel.get("signature") and message.get("chat", {}).get("type") == "channel":
+    if channel.get("signature") and message.get("chat", {}).get("type") == "channel" and claim("edit", chat, post_key):
         sign(bot_id, chat, message, channel["signature"])
-    if not text:
+    if not text or not claim("reply", chat, post_key):
         return
     try:
         text, entities = styled(text)
@@ -333,7 +351,7 @@ def logs():
 def list_bots():
     with lock:
         return jsonify([{"id": i, "name": b["name"], "error": errors.get(i),
-                         "channels": b["channels"]} for i, b in bots.items()])
+                         "channels": b["channels"], "defaults": bool(b.get("defaults"))} for i, b in bots.items()])
 
 
 @app.post("/api/bots")
@@ -355,6 +373,28 @@ def add_bot():
     return jsonify(ok=True)
 
 
+@app.post("/api/bots/copy")
+def copy_bot():
+    d = request.json
+    with lock:
+        source = bots.get(d.get("from"))
+        targets = [bots[i] for i in d.get("to", []) if i in bots and i != d.get("from")]
+        if not source or not targets:
+            return jsonify(error="Choose a bot to copy from and at least one other bot"), 400
+        channel = source["channels"].get(d.get("chat"))
+        settings = settings_of(channel) if channel else dict(source.get("defaults", {}))
+        if not settings:
+            return jsonify(error="That bot has no channel settings to copy yet"), 400
+        for bot in targets + [source]:
+            bot["defaults"] = settings  # channels connected later start with these
+        for bot in targets:
+            for c in bot["channels"].values():
+                apply_settings(c, settings)
+        save(BOTS, bots)
+    log.info("%s: settings copied to %s bots", source["name"], len(targets))
+    return jsonify(ok=True)
+
+
 @app.post("/api/action")
 def action():
     d = request.json
@@ -373,7 +413,9 @@ def action():
         elif kind == "connect":
             c = tg(token, "getChat", chat_id=chat)
             with lock:
-                bot["channels"][str(c["id"])] = {"title": c.get("title", chat), "react": False}
+                new = bot["channels"].setdefault(str(c["id"]), {})
+                apply_settings(new, settings_of(new) or bot.get("defaults", {}))
+                new["title"] = c.get("title", chat)
                 save(BOTS, bots)
         elif chat not in bot["channels"]:
             return jsonify(error="Choose a channel"), 400
@@ -406,19 +448,16 @@ def action():
             feed(d["bot"], chat).appendleft({"id": sent["message_id"], "text": sent["text"], "reactions": 0})
             on_post(d["bot"], chat, sent)
         elif kind == "copy":
-            keys = ("react", "emojis", "signature", "reply_audio", "reply_media")
             to = d.get("to")
             with lock:
-                source = {k: bot["channels"][chat][k] for k in keys if k in bot["channels"][chat]}
+                source = settings_of(bot["channels"][chat])
                 # never onto the same channel under another bot, or it would answer every post twice
                 chosen = [c for i, b in bots.items() for cid, c in b["channels"].items()
                           if cid != chat and to in ("all", f"{i}:{cid}")]
                 if not chosen:
                     return jsonify(error="Choose another channel"), 400
                 for c in chosen:
-                    for k in keys:
-                        c.pop(k, None)
-                    c.update(source, react=source.get("react", False))
+                    apply_settings(c, source)
                 save(BOTS, bots)
         elif kind == "replies":
             audio = str(d.get("audio", "")).strip()

@@ -67,6 +67,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 
 <div data-view="bots" hidden><h1>Bots</h1>
 <div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
+<div class="card"><h3>Make bots alike</h3><p class="dim">Copy one bot’s caption text, auto replies and reactions to other bots. It replaces their settings in all their channels, and channels they connect later start with the same ones.</p><label class="field">Copy from<select id="from" onchange="drawTargets()"></select></label><div class="row" id="targets" style="margin-bottom:.9rem"></div><button class="go" id="alike" onclick="copyBot()">Copy settings</button></div>
 <div class="card"><h3 id="count">Your bots</h3><div id="list"></div></div></div>
 
 <div data-view="channels" hidden><h1>Channels</h1>
@@ -144,7 +145,32 @@ async function refresh(){
       if(await api('/api/action',{kind:'remove',bot:b.id}))refresh()};
     row.append(el('b',b.name),el('span',b.error||`${Object.keys(b.channels).length} channels`,'dim'),x);return row}));
   if(!d.length)$('list').append(el('p','No bots yet. Paste a token to add one.','dim'));
-  fill();
+  fillFrom();fill();
+}
+function fillFrom(){
+  const old=$('from').value;
+  $('from').replaceChildren(...bots.flatMap(b=>{
+    const channels=Object.entries(b.channels);
+    if(!channels.length)return b.defaults?[new Option(b.name,b.id+':')]:[];
+    return channels.map(([id,c])=>new Option(channels.length>1?`${b.name} (as set in ${c.title})`:b.name,`${b.id}:${id}`));
+  }));
+  if([...$('from').options].some(o=>o.value===old))$('from').value=old;
+  drawTargets();
+}
+function drawTargets(){
+  const from=$('from').value.split(':')[0];
+  const ticked=new Set([...all('#targets input:checked')].map(x=>x.value));
+  $('targets').replaceChildren(...bots.filter(b=>b.id!==from).map(b=>{
+    const label=el('label','','item'),box=el('input');box.type='checkbox';box.value=b.id;box.checked=ticked.has(b.id);
+    box.style.cssText='min-width:0;flex:none;margin-right:.4rem';label.style.cssText='border:0;padding:.2rem .6rem';
+    label.append(box,b.name);return label}));
+  $('alike').textContent='Copy settings';
+}
+async function copyBot(){
+  const [from,chat]=$('from').value.split(':'),to=[...all('#targets input:checked')].map(x=>x.value);
+  if(!from||!to.length){toast('Tick at least one bot');return}
+  if($('alike').textContent==='Copy settings'){$('alike').textContent=`Confirm: replace settings on ${to.length}`;return}
+  if(await api('/api/bots/copy',{from,chat,to})){toast('Settings copied');refresh()}
 }
 function fill(){
   const b=bots.find(b=>b.id===$('bot').value),old=$('chat').value;
