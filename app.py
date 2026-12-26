@@ -88,8 +88,28 @@ ignored = set()
 albums = deque(maxlen=100)
 
 
+def sign(bot_id, chat, message, signature):
+    """Add the channel's own line under the caption of a song or media post."""
+    bot = bots[bot_id]
+    old = message.get("caption", "")
+    new = f"{old}\n\n{signature}" if old else signature
+    if len(new.encode("utf-16-le")) // 2 > 1024:  # Telegram counts UTF-16 units
+        log.warning("%s: caption of post %s is too long to add your text", bot["name"], message["message_id"])
+        return
+    extra = {k: message[k] for k in ("caption_entities", "reply_markup", "show_caption_above_media") if k in message}
+    try:
+        tg(bot["token"], "editMessageCaption", chat_id=chat, message_id=message["message_id"], caption=new, **extra)
+    except RuntimeError as e:
+        errors[bot_id] = str(e)
+        log.error("%s: could not edit post %s: %s", bot["name"], message["message_id"], e)
+        return
+    for item in feed(bot_id, chat):
+        if item["id"] == message["message_id"]:
+            item["text"], item["media"] = new, True
+
+
 def on_post(bot_id, chat, message):
-    """React and reply to a new post, as the channel's settings say."""
+    """Edit, react and reply to a new post, as the channel's settings say."""
     bot = bots[bot_id]
     channel = bot["channels"][chat]
     token, message_id = bot["token"], message["message_id"]
@@ -103,15 +123,20 @@ def on_post(bot_id, chat, message):
     document = message.get("document", {}).get("mime_type", "")
     if "audio" in message or "voice" in message or document.startswith("audio/"):
         text = channel.get("reply_audio")
-    elif any(k in message for k in ("photo", "video", "animation")):
+    elif any(k in message for k in ("photo", "video", "animation", "document")):
         text = channel.get("reply_media")
     else:
         return
     group = message.get("media_group_id")  # an album arrives as several messages
-    if not text or (group and (bot_id, chat, group) in albums):
-        return
     if group:
+        if (bot_id, chat, group) in albums:  # one edit and one reply per album
+            return
         albums.append((bot_id, chat, group))
+    # only channel posts can be edited, not members' messages in a group
+    if channel.get("signature") and message.get("chat", {}).get("type") == "channel":
+        sign(bot_id, chat, message, channel["signature"])
+    if not text:
+        return
     try:
         sent = tg(token, "sendMessage", chat_id=chat, text=text,
                   reply_parameters={"message_id": message_id})
@@ -348,13 +373,19 @@ def action():
             with lock:
                 bot["channels"][chat].update(reply_audio=audio, reply_media=media)
                 save(BOTS, bots)
+        elif kind == "signature":
+            if len(value) > 1024:
+                return jsonify(error="The text can be up to 1024 characters"), 400
+            with lock:
+                bot["channels"][chat]["signature"] = value
+                save(BOTS, bots)
         elif kind == "emojis":
             with lock:
                 clean = value.replace("\ufe0f", "")  # phones send a heart with this extra mark
                 chosen = [x for x in ALLOWED if x in clean]
                 if not chosen:
                     return jsonify(error="None of those emojis are on the list"), 400
-                bot["channels"][chat]["emojis"] = chosen
+                bot["channels"][chat].update(emojis=chosen, react=True)
                 save(BOTS, bots)
         elif kind == "backfill":
             key = (d["bot"], chat)

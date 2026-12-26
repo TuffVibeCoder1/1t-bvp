@@ -22,7 +22,7 @@ nav button{display:flex;align-items:center;gap:.75rem;text-align:left;background
 nav button span{width:1.2rem;text-align:center;font-size:1rem}
 nav button:hover{background:var(--soft);color:var(--ink);border-color:transparent}
 nav button.on{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--ink);box-shadow:inset 3px 0 0 var(--a)}
-.go,[data-theme-set].on{background:linear-gradient(135deg,var(--a),var(--a2));color:var(--on);border-color:transparent;font-weight:600;box-shadow:0 10px 22px -14px var(--a)}
+.go,#picker .on,[data-theme-set].on{background:linear-gradient(135deg,var(--a),var(--a2));color:var(--on);border-color:transparent;font-weight:600;box-shadow:0 10px 22px -14px var(--a)}
 .go:hover{filter:brightness(1.08)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.4rem;margin-bottom:1rem;box-shadow:0 1px 2px #0002,0 18px 40px -30px #000a}
 .row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
@@ -52,6 +52,7 @@ input[type=file]{width:100%;border:1.5px dashed color-mix(in srgb,var(--a) 45%,t
 input[type=file]::file-selector-button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.35rem .8rem;margin-right:.8rem;cursor:pointer}
 input[type=checkbox]{accent-color:var(--a)}
 .field{display:grid;gap:.4rem;margin-bottom:.8rem;color:var(--dim)}
+.field textarea,.field input{color:var(--ink)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;font-size:12px;background:var(--soft);border-radius:.7rem;padding:1rem}
 [hidden]{display:none!important}
 #toast{position:fixed;right:1rem;bottom:1rem;background:var(--card);border:1px solid var(--a);border-radius:.8rem;padding:.8rem 1.1rem;box-shadow:0 18px 40px -18px #000a;z-index:9}
@@ -82,7 +83,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <p class="row"><input id="label" placeholder="Button text (optional)"><input id="url" placeholder="https:// button link"></p>
 <small>Preview</small><div class="bubble" id="preview"></div><p><button class="go" onclick="act('post',compose())">Send post</button></p></div>
 <div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
-<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p class="dim">Emojis the bot picks from, separated by spaces: 👍 ❤ 🔥 🎉 👏 😁 🤩 👌 🙏 💯 ⚡ 🏆 😍 🤯</p><div class="row"><input id="v-auto" placeholder="🔥 ❤ 🎉"><button onclick="go('emojis','auto')">Save emojis</button></div>
+<div class="card" data-panel="auto"><h3>Text under your songs and media</h3><p class="dim">Set it once. The bot edits each new song, photo, video or file post and adds this under the caption. The bot needs permission to edit messages.</p><label class="field">Your text<textarea id="signature" maxlength="1024" placeholder="@yourchannel"></textarea></label><button class="go" onclick="act('signature',$('signature').value)">Save text</button>
+<h3 style="margin-top:1.4rem">Reactions</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> React to every new post</label><p class="dim">Tap the emojis the bot may use. Each tap is saved. With several picked, the bot chooses one at random for each post.</p><div class="row" id="picker"></div>
 <h3 style="margin-top:1.4rem">Auto reply</h3><p class="dim">The bot answers a new song or media post with your text. Leave a box empty to turn it off. The bot needs permission to post messages.</p><label class="field">After a song or voice message<textarea id="reply-audio" maxlength="4096" placeholder="Enjoy the track 🎧"></textarea></label><label class="field">After a photo, video or GIF<textarea id="reply-media" maxlength="4096" placeholder="Tell us what you think 👇"></textarea></label><button class="go" onclick="saveReplies()">Save replies</button>
 <h3 style="margin-top:1.4rem">React to old posts</h3><p class="dim">Enter post numbers, such as 1-200. A post’s number is the end of its link. Progress and errors show in Logs.</p><div class="row"><input id="v-old" placeholder="1-200"><button class="go" onclick="go('backfill','old')">Start</button><button onclick="act('backfill','stop')">Stop</button></div></div>
 <div id="out"></div></div>
@@ -152,7 +154,16 @@ function fill(){
 }
 function mark(){
   loadChat();const c=bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value];
-  $('react').checked=!!c?.react;$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
+  $('react').checked=!!c?.react;$('signature').value=c?.signature||'';drawPicker(c);$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
+}
+const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,'👌','🙏','💯','⚡','🏆','😍','🤯'];
+function drawPicker(c){
+  const chosen=c?.emojis||DEFAULTS;
+  $('picker').replaceChildren(...CHOICES.map(e=>{
+    const on=chosen.includes(e),b=el('button',e,on?'on':'');b.setAttribute('aria-pressed',on);
+    b.onclick=()=>{const next=on?chosen.filter(x=>x!==e):[...chosen,e];
+      if(next.length)act('emojis',next.join(' '));else toast('Keep at least one, or untick reactions')};
+    return b}));
 }
 async function saveReplies(){
   if(await api('/api/action',{kind:'replies',bot:$('bot').value,chat:$('chat').value,audio:$('reply-audio').value,media:$('reply-media').value})){toast('Saved');refresh()}
