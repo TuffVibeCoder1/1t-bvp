@@ -102,6 +102,15 @@ def guard():
         return jsonify(error="JSON only"), 400
 
 
+LOGIN = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>1TB-VP</title>
+<style>:root{--bg:#040706;--card:#0b1411;--ink:#e8f5ee;--a:#1ed08a;--on:#032016}:root[data-theme=blue]{--bg:#eef3fc;--card:#fff;--ink:#10203d;--a:#1c62f2;--on:#fff}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px system-ui;background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--a) 30%,transparent),transparent 55%),var(--bg);color:var(--ink)}
+form{background:var(--card);padding:2rem;border-radius:20px;border:1px solid var(--a);width:min(18rem,80vw);display:grid;gap:.8rem}
+h1{margin:0;color:var(--a)}input,button{font:inherit;padding:.7rem;border-radius:10px;border:1px solid var(--a);background:none;color:inherit}button{background:var(--a);color:var(--on);font-weight:700}</style>
+<script>try{document.documentElement.dataset.theme=localStorage.theme}catch(e){}</script>
+<form method="post"><h1>1TB-VP</h1>{error}<input name="user" placeholder="Username" autocapitalize="none" required><input name="password" type="password" placeholder="Password" required><button>Log in</button></form>"""
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -111,9 +120,7 @@ def login():
             return redirect("/")
         time.sleep(2)
     error = "<p>Wrong username or password.</p>" if request.method == "POST" else ""
-    return ('<meta name="viewport" content="width=device-width"><body style="font:16px system-ui;max-width:18rem;margin:15vh auto">'
-            '<h1>1TB-VP</h1>' + error + '<form method="post"><p><input name="user" placeholder="Username" autocapitalize="none" required>'
-            '<p><input name="password" type="password" placeholder="Password" required><p><button>Log in</button></form>')
+    return LOGIN.replace("{error}", error)
 
 
 @app.get("/")

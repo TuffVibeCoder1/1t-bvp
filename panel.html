@@ -2,94 +2,132 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>1TB-VP</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#eef2f5;--card:#fff;--ink:#14283a;--line:#c5d1dc;--accent:#1769aa}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1d2a;--card:#172a3b;--ink:#e6eef5;--line:#35506a;--accent:#63b3ed}}
-body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:46rem;margin:auto;padding:1rem}
-section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1rem;margin-bottom:1rem}
-h2{margin-top:0;font-size:1.1rem}
-meter{width:100%;height:1.2rem}
-input,select,button{font:inherit;padding:.4rem;margin:.2rem 0;max-width:100%}
-button{cursor:pointer;border:1px solid var(--accent);background:none;color:var(--accent);border-radius:4px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+:root{--bg:#040706;--card:#0b1411;--line:#1b3128;--ink:#e8f5ee;--dim:#83a294;--a:#1ed08a;--on:#032016;color-scheme:dark}
+:root[data-theme=blue]{--bg:#eef3fc;--card:#fff;--line:#d5e0f3;--ink:#10203d;--dim:#5b6c8c;--a:#1c62f2;--on:#fff;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:14px Sora,system-ui,sans-serif;background:radial-gradient(circle at 80% -10%,color-mix(in srgb,var(--a) 18%,transparent),transparent 45%),var(--bg);color:var(--ink);display:flex;min-height:100vh}
+nav{width:13rem;padding:1.2rem .8rem;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:.4rem}
+nav b{font-size:1.5rem;color:var(--a);margin:0 .6rem 1rem}
+main{flex:1;padding:1.5rem;max-width:58rem;min-width:0}
+button,input,select{font:inherit;color:inherit;border-radius:10px;padding:.6rem .9rem;border:1px solid var(--line);background:var(--card);max-width:100%}
+button{cursor:pointer}button:hover{border-color:var(--a)}
+:focus-visible{outline:2px solid var(--a)}
+nav button{text-align:left;background:none;border-color:transparent}
+button.on,.go{background:var(--a);color:var(--on);border-color:var(--a);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.2rem;margin-bottom:1rem}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.row input{flex:1;min-width:11rem}
+h1{margin:0 0 1rem}h3{margin:0 0 .8rem}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem}
+.gauges .card{text-align:center;margin:0}
+.ring{width:8.5rem;aspect-ratio:1;border-radius:50%;margin:0 auto .8rem;display:grid;place-items:center;background:conic-gradient(var(--a) calc(var(--p,0)*1%),var(--line) 0);position:relative;transition:--p .6s}
+.ring::before{content:"";position:absolute;inset:.7rem;border-radius:50%;background:var(--card)}
+.ring span{position:relative;font-size:1.6rem;font-weight:700}
+small,.dim{color:var(--dim)}
+svg{width:100%;height:5rem}polyline{fill:none;stroke:var(--a);stroke-width:2;vector-effect:non-scaling-stroke}
+.item{padding:.7rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#toast{position:fixed;right:1rem;bottom:1rem;background:var(--card);border:1px solid var(--a);border-radius:12px;padding:.8rem 1rem}
+@media(max-width:40rem){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;border:0}nav b{width:100%;margin:0}main{padding:1rem}}
 </style>
-<h1>1TB-VP</h1>
-<section><h2>Server</h2>
-<div id="stats">Loading…</div></section>
-<section><h2>Bots</h2>
-<input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off">
-<button onclick="addBot()">Add bot</button><br>
-<select id="bot" onchange="fill()"></select>
-<button onclick="confirmRemove(this)">Remove bot</button>
-<div id="err"></div></section>
-<section><h2>Channels</h2>
-<input id="newchat" placeholder="@channelname or -100… ID">
-<button onclick="act('connect',$('newchat').value)">Connect channel</button><br>
-<select id="chat" onchange="mark()"></select>
-<button onclick="act('info')">Show members and admins</button>
-<button onclick="act('posts')">Show new posts</button><br>
-<label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts (VIP feature)</label><br>
-<input id="value" placeholder="New name, text or user ID"><br>
-<button onclick="go('title')">Rename</button>
-<button onclick="go('description')">Set description</button>
-<button onclick="go('post')">Send post</button>
-<button onclick="go('promote')">Make admin</button>
-<button onclick="go('demote')">Remove admin</button>
-<button onclick="go('ban')">Ban user</button>
-<button onclick="go('unban')">Unban user</button>
-<pre id="out"></pre></section>
+<nav><b>1TB-VP</b>
+<button data-page="dash">Dashboard</button><button data-page="bots">Bots</button><button data-page="channels">Channels</button><button data-page="settings">Settings</button></nav>
+<main>
+<div data-view="dash"><h1>Dashboard</h1>
+<div class="gauges" id="gauges"></div>
+<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div></div>
+
+<div data-view="bots" hidden><h1>Bots</h1>
+<div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
+<div class="card"><h3 id="count">Your bots</h3><div id="list"></div></div></div>
+
+<div data-view="channels" hidden><h1>Channels</h1>
+<div class="card"><div class="row"><select id="bot" onchange="fill()"></select><select id="chat" onchange="mark();$('out').replaceChildren()"></select></div>
+<p class="row"><input id="newchat" placeholder="@channelname or -100… ID"><button onclick="act('connect')">Connect channel</button></p><small id="err"></small></div>
+<div class="row" style="margin-bottom:1rem"><button data-tab="edit">Edit</button><button data-tab="post">Post</button><button data-tab="people">Members</button><button data-tab="auto">Automation</button></div>
+<div class="card" data-panel="edit"><h3>Name and description</h3><div class="row"><input id="v-edit" placeholder="New text"><button onclick="go('title','edit')">Rename</button><button onclick="go('description','edit')">Set description</button></div></div>
+<div class="card" data-panel="post"><h3>Publish to channel</h3><div class="row"><input id="v-post" placeholder="Message"><button class="go" onclick="go('post','post')">Send post</button></div></div>
+<div class="card" data-panel="people"><h3>Admins and users</h3><div class="row"><input id="v-people" placeholder="Numeric user ID" inputmode="numeric"><button onclick="go('promote','people')">Make admin</button><button onclick="go('demote','people')">Remove admin</button><button onclick="go('ban','people')">Ban</button><button onclick="go('unban','people')">Unban</button></div><p><button onclick="act('info')">Show members and admins</button></p></div>
+<div class="card" data-panel="auto"><h3>VIP automation</h3><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> Random reaction on new posts</label><p><button onclick="act('posts')">Show new posts</button></p></div>
+<div id="out"></div></div>
+
+<div data-view="settings" hidden><h1>Settings</h1>
+<div class="card"><h3>Theme</h3><div class="row"><button data-theme-set="green">Black and emerald</button><button data-theme-set="blue">White and blue</button></div></div>
+<div class="card"><h3>Login and port</h3><p class="dim">On your server, run <code>python app.py setup</code>, then restart the panel.</p></div></div>
+</main>
+<div id="toast" role="status" hidden></div>
 <script>
-const $=id=>document.getElementById(id);
-let bots=[];
+const $=id=>document.getElementById(id),all=s=>document.querySelectorAll(s);
+let bots=[],history_=[],timer;
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e}
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
+function pick(attr,view,name){
+  all(`[data-${attr}]`).forEach(b=>b.classList.toggle('on',b.dataset[attr]===name));
+  all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
+}
+all('[data-page]').forEach(b=>b.onclick=()=>pick('page','view',b.dataset.page));
+all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
+function theme(n){
+  document.documentElement.dataset.theme=n;
+  try{localStorage.theme=n}catch{}
+  all('[data-theme-set]').forEach(b=>b.classList.toggle('on',b.dataset.themeSet===n));
+}
+all('[data-theme-set]').forEach(b=>b.onclick=()=>theme(b.dataset.themeSet));
 async function api(url,body){
   const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===401){location='/login';return}
   const d=await r.json().catch(()=>({error:'Server error'}));
-  if(!r.ok){$('out').textContent=d.error;return}
+  if(!r.ok){toast(d.error);return}
   return d;
 }
 const gb=n=>(n/1073741824).toFixed(1)+' GB';
+['CPU','RAM','Storage'].forEach(n=>{const c=el('div','','card');c.innerHTML=`<div class="ring"><span></span></div><b>${n}</b><br><small></small>`;$('gauges').append(c)});
 async function stats(){
-  const s=await api('/api/stats'); if(!s)return;
-  const row=(label,v,max)=>`<div>${label}<meter max="${max}" value="${v}" high="${max*.85}"></meter></div>`;
-  $('stats').innerHTML=row(`CPU ${s.cpu.toFixed(0)}%`,s.cpu,100)
-    +row(`RAM ${gb(s.ram[0])} of ${gb(s.ram[1])}`,...s.ram)
-    +row(`Storage ${gb(s.disk[0])} of ${gb(s.disk[1])}`,...s.disk)
-    +`<p>This panel uses ${(s.panel_ram/1048576).toFixed(0)} MB RAM and ${s.panel_cpu.toFixed(1)}% CPU. Server up ${(s.uptime/3600).toFixed(1)} hours.</p>`;
+  const s=await api('/api/stats');if(!s)return;
+  const data=[[s.cpu,'Processor load'],...[s.ram,s.disk].map(([u,t])=>[u/t*100,`${gb(u)} of ${gb(t)}`])];
+  [...$('gauges').children].forEach((c,i)=>{c.querySelector('.ring').style.setProperty('--p',data[i][0]);c.querySelector('span').textContent=Math.round(data[i][0])+'%';c.querySelector('small').textContent=data[i][1]});
+  history_=[...history_,s.cpu].slice(-60);
+  $('line').setAttribute('points',history_.map((v,i)=>`${i},${100-v}`).join(' '));
+  $('info').textContent=`Panel uses ${(s.panel_ram/1048576).toFixed(0)} MB RAM and ${s.panel_cpu.toFixed(1)}% CPU. Server up ${(s.uptime/3600).toFixed(1)} hours.`;
 }
 async function refresh(){
-  const d=await api('/api/bots'); if(!d)return;
-  bots=d;
-  const old=$('bot').value;
+  const d=await api('/api/bots');if(!d)return;
+  bots=d;const old=$('bot').value;
   $('bot').replaceChildren(...d.map(b=>new Option(b.name,b.id)));
   if(d.some(b=>b.id===old))$('bot').value=old;
+  $('count').textContent=`Your bots (${d.length} of 20)`;
+  $('list').replaceChildren(...d.map(b=>{
+    const row=el('div','','item row'),x=el('button','Remove');
+    x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Confirm removal';return}
+      if(await api('/api/action',{kind:'remove',bot:b.id}))refresh()};
+    row.append(el('b',b.name),el('span',b.error||`${Object.keys(b.channels).length} channels`,'dim'),x);return row}));
+  if(!d.length)$('list').append(el('p','No bots yet. Paste a token to add one.','dim'));
   fill();
 }
 function fill(){
-  const b=bots.find(b=>b.id===$('bot').value), old=$('chat').value;
+  const b=bots.find(b=>b.id===$('bot').value),old=$('chat').value;
   $('chat').replaceChildren(...Object.entries(b?b.channels:{}).map(([id,c])=>new Option(c.title,id)));
-  if(b&&b.channels[old])$('chat').value=old;
-  $('err').textContent=b?(b.error||''):'No bots yet. Add one with its token.';
-  mark();
+  if(b?.channels[old])$('chat').value=old;
+  $('err').textContent=b?(b.error||''):'Add a bot first.';
+  $('out').replaceChildren();mark();
 }
-function mark(){
-  const b=bots.find(b=>b.id===$('bot').value);
-  $('react').checked=!!b?.channels[$('chat').value]?.react;
-}
-async function addBot(){
-  if(await api('/api/bots',{token:$('token').value})){$('token').value='';refresh()}
+function mark(){$('react').checked=!!bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value]?.react}
+async function addBot(){if(await api('/api/bots',{token:$('token').value})){$('token').value='';toast('Bot added');refresh()}}
+function show(title,rows){
+  const c=el('div','','card');c.append(el('h3',title),...rows.map(r=>el('div',r,'item')));
+  $('out').replaceChildren(c);
 }
 async function act(kind,value){
-  $('out').textContent='Working…';
   const d=await api('/api/action',{kind,value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
-  if(!d)return;
-  $('out').textContent=d.result?JSON.stringify(d.result,null,2):'Done';
-  if(!d.result)refresh();
+  if(!d){mark();return}
+  if(kind==='info')show(`${d.result.members} members`,d.result.admins.map(a=>`${a.name} (ID ${a.id}), ${a.status}. ${a.rights.map(r=>r.slice(4).replaceAll('_',' ')).join(', ')}`));
+  else if(kind==='posts')show('New posts',d.result.length?d.result.map(p=>p.text):['No new posts yet.']);
+  else{toast('Done');refresh()}
 }
-const go=kind=>act(kind,$('value').value);
-function confirmRemove(btn){
-  if(btn.textContent==='Confirm removal'){act('remove');btn.textContent='Remove bot'}
-  else btn.textContent='Confirm removal';
-}
-stats();setInterval(stats,5000);refresh();
+const go=(kind,tab)=>act(kind,$('v-'+tab).value);
+let saved;try{saved=localStorage.theme}catch{}
+theme(saved||'green');pick('page','view','dash');pick('tab','panel','edit');
+stats();setInterval(stats,3000);refresh();
 </script>
