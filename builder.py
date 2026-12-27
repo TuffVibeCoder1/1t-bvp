@@ -1,5 +1,5 @@
 """Bot Builder: who started each bot, and the menus, buttons, commands and values its owner sets up."""
-import json, math, re, threading, time, uuid
+import json, math, operator, random, re, threading, time, uuid
 from pathlib import Path
 
 import extras
@@ -15,6 +15,9 @@ FILENAME = re.compile(r"[0-9a-f]{8}\.(mp3|m4a|ogg|jpe?g|png|gif|webp|mp4|mov)")
 KINDS = ("photo", "audio", "voice", "video", "animation")
 EMPTY = {"on": False, "start": "", "values": [], "actions": {}, "menu": [], "commands": [],
          "invite": {"value": "", "reward": 0}, "join": {"channel": "", "link": "", "text": ""}}
+STYLES = ("primary", "success", "danger")  # Telegram's blue, green and red buttons
+TESTS = {">=": operator.ge, "<=": operator.le, ">": operator.gt, "<": operator.lt, "=": operator.eq, "!=": operator.ne}
+EXTRA = ("url", "app", "copy", "alert")  # what a button under a message can do besides sending one
 JOIN_TEXT = "Please join our channel first, then tap “I joined”."
 sending = {}  # bot_id -> progress of its broadcast
 
@@ -112,24 +115,32 @@ def rows_of(rows, actions, links):
     for row in rows[:12]:
         buttons = []
         for b in row[:8]:
-            text, go, url = str(b.get("text", "")).strip()[:64], str(b.get("go", "")), str(b.get("url", "")).strip()
+            text, go = str(b.get("text", "")).strip()[:64], str(b.get("go", ""))
+            kind = next((k for k in EXTRA if str(b.get(k, "")).strip()), None) if links else None
             if not text:
                 raise ValueError("Every button needs a name")
-            if links and url:
-                if not url.startswith("https://"):
+            button = {"text": text}
+            if b.get("style") in STYLES:
+                button["style"] = b["style"]
+            if kind:
+                value = str(b[kind]).strip()
+                if kind in ("url", "app") and not value.startswith("https://"):
                     raise ValueError(f"The link of “{text}” must start with https://")
-                buttons.append({"text": text, "url": url[:500]})
+                if len(value) > {"url": 500, "app": 500, "copy": 256, "alert": 200}[kind]:
+                    raise ValueError(f"The text of “{text}” is too long")
+                button[kind] = value
             elif go in actions:
-                buttons.append({"text": text, "go": go})
+                button["go"] = go
             else:
                 raise ValueError(f"Choose what the button “{text}” does")
+            buttons.append(button)
         if buttons:
             clean.append(buttons)
     return clean
 
 
 def clean_config(d):
-    values, names = [], {"name", "id", "link", "invites"}
+    values, names = [], {"name", "id", "link", "invites", "random"}
     for v in d.get("values", [])[:10]:
         name = str(v.get("name", "")).strip().lower()
         if not NAME.fullmatch(name) or name in names:
@@ -149,6 +160,15 @@ def clean_config(d):
                   "wait": max(0, number(a.get("wait") or 0))}
         if media:
             action["media"] = media
+        rules = []
+        for r in a.get("rules", [])[:8]:
+            if r.get("value") not in [v["name"] for v in values] + ["invites", "random"] or r.get("op") not in TESTS:
+                raise ValueError(f"Finish the conditions of “{name}”")
+            if r.get("go") not in raw or r["go"] == key:
+                raise ValueError(f"Choose another message for each condition of “{name}”")
+            rules.append({"value": r["value"], "op": r["op"], "num": number(r.get("num") or 0), "go": r["go"]})
+        if rules:
+            action["rules"] = rules
         change = a.get("change") or {}
         if change.get("value"):
             op, amount = change.get("op"), number(change.get("num") or 0)
@@ -193,7 +213,7 @@ def clean_config(d):
 def keyboard(config):
     if not config["menu"]:
         return {"remove_keyboard": True}
-    return {"keyboard": [[{"text": b["text"]} for b in row] for row in config["menu"]],
+    return {"keyboard": [[{k: b[k] for k in ("text", "style") if k in b} for b in row] for row in config["menu"]],
             "resize_keyboard": True, "is_persistent": True}
 
 
@@ -203,7 +223,44 @@ def fill(text, user_id, user, bot_id):
     return re.sub(r"\{(\w+)\}", lambda m: str(words.get(m[1], m[0])), text)
 
 
+def decide(config, user, key):
+    """Follow the if / else-if rules to the message that should really be sent."""
+    roll = random.randint(1, 100)
+    for _ in range(6):  # two messages that point at each other must not loop for ever
+        for r in config["actions"].get(key, {}).get("rules", []):
+            name = r["value"]
+            have = roll if name == "random" else user.get("invites", 0) if name == "invites" else user["values"].get(name, 0)
+            if TESTS[r["op"]](have, r["num"]):
+                key = r["go"]
+                break
+        else:
+            break
+    return key
+
+
+def markup_of(action):
+    """The buttons under a message, as Telegram wants them."""
+    rows, n = [], 0
+    for row in action["buttons"]:
+        line = []
+        for b in row:
+            out = {k: b[k] for k in ("text", "style", "url") if k in b}
+            if "app" in b:
+                out["web_app"] = {"url": b["app"]}
+            elif "copy" in b:
+                out["copy_text"] = {"text": b["copy"]}
+            elif "alert" in b:
+                out["callback_data"] = f"pop:{n}:"
+            elif "go" in b:
+                out["callback_data"] = "go:" + b["go"]
+            line.append(out)
+            n += 1
+        rows.append(line)
+    return rows
+
+
 def run(bot_id, config, user_id, user, key, start=False):
+    key = decide(config, user, key)
     token = core.bots[bot_id]["token"]
     action = config["actions"].get(key)
     if not action:
@@ -232,8 +289,11 @@ def run(bot_id, config, user_id, user, key, start=False):
         return send(problem)
     text, entities = core.styled(fill(action["text"], user_id, user, bot_id))
     media = action.get("media")
-    inline = [[{"text": b["text"], **({"url": b["url"]} if "url" in b else {"callback_data": "go:" + b["go"]})}
-               for b in row] for row in action["buttons"]]
+    inline = markup_of(action)
+    for row in inline:
+        for out in row:
+            if out.get("callback_data", "").startswith("pop:"):
+                out["callback_data"] += key  # which message the popup button belongs to
     if inline:
         if start and config["menu"]:  # one message cannot carry both kinds of keyboard
             send("👋", reply_markup=keyboard(config))
@@ -337,7 +397,15 @@ def handle(bot_id, update):
             run(bot_id, config, str(sender["id"]), user, config["start"], True)
         return True
     if query:
-        core.tg(token, "answerCallbackQuery", callback_query_id=query["id"])
+        popup = {}
+        found = re.fullmatch(r"pop:(\d+):(\w+)", query.get("data", ""))
+        if found:
+            buttons = [b for row in config["actions"].get(found[2], {}).get("buttons", []) for b in row]
+            if int(found[1]) < len(buttons) and "alert" in buttons[int(found[1])]:
+                popup = {"text": buttons[int(found[1])]["alert"], "show_alert": True}
+        core.tg(token, "answerCallbackQuery", callback_query_id=query["id"], **popup)
+        if found:
+            return True
     if not user or not config["on"]:
         return True
     key, start = None, False

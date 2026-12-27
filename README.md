@@ -102,6 +102,8 @@ Set up what your bot says, from the panel. Add the bot on the Bots page, then op
 
 - **Chat:** a screen that looks like Telegram. Type inside the message bubble, and tap **+** to add a button. A new button gets its own reply. Tap a button to rename, move or delete it.
 - **Math and timer:** under each message: add, take, multiply, divide or set a value, and set a waiting time.
+- **Buttons:** blue, green or red, with quick emojis and copy. A button under a message can send a reply, open a link or mini app, copy a text or show a popup.
+- **Conditions:** if / else-if / else on a value, invited friends or a random number, to send a different message.
 - **Files:** attach a photo, song or video to any message.
 - **Grow:** invite links with a reward for each new friend, and “join my channel first”.
 - **Broadcast:** send one message to everyone who started the bot.
