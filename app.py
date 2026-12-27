@@ -211,7 +211,7 @@ def poll(bot_id):
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
                          allowed_updates=["channel_post", "edited_channel_post", "message", "edited_message",
-                                          "message_reaction_count"])
+                                          "message_reaction_count", "callback_query", "my_chat_member"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)
@@ -220,6 +220,12 @@ def poll(bot_id):
             continue
         for u in updates:
             offset = u["update_id"] + 1
+            try:
+                if builder.handle(bot_id, u):
+                    continue
+            except Exception as e:  # one bad message must not stop the bot
+                log.error("%s: Bot Builder: %s", bot["name"], e)
+                continue
             count = u.get("message_reaction_count")
             if count:
                 for item in feed(bot_id, str(count["chat"]["id"])):
@@ -329,6 +335,11 @@ def home():
     return send_file(BASE / "panel.html")
 
 
+@app.get("/builder.js")
+def builder_js():
+    return send_file(BASE / "builder.js")
+
+
 @app.get("/api/stats")
 def stats():
     ram, disk, swap = psutil.virtual_memory(), psutil.disk_usage("/"), psutil.swap_memory()
@@ -429,6 +440,7 @@ def action():
             with lock:
                 bots.pop(d["bot"], None)
                 save(BOTS, bots)
+            builder.forget(d["bot"])
         elif kind == "connect":
             c = tg(token, "getChat", chat_id=chat)
             with lock:
@@ -547,6 +559,8 @@ account.init(sys.modules[__name__])
 updates.init(sys.modules[__name__])
 import terminal
 terminal.init(sys.modules[__name__])
+import builder
+builder.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
