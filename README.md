@@ -100,8 +100,8 @@ Create a separate bot, press **Start** in its chat, then add its token and your 
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
 
-- **Chat menu:** the buttons under the message box. Add, rename and move them.
-- **Messages:** text, buttons under it, math on a value (add, take, multiply, divide, set) and a waiting time.
+- **Chat:** a screen that looks like Telegram. Type inside the message bubble, and tap **+** to add a button. A new button gets its own reply. Tap a button to rename, move or delete it.
+- **Math and timer:** under each message: add, take, multiply, divide or set a value, and set a waiting time.
 - **Values:** your own currencies, such as coins or points. Each person has their own amount.
 - **People:** everyone who messaged the bot, with their values. Telegram does not let a bot list earlier users, so the list starts from when the panel is running.
 

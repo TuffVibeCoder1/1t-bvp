@@ -98,8 +98,12 @@ def clean_config(d):
     start = d.get("start") if d.get("start") in actions else ""
     if d.get("on") and not start:
         raise ValueError("Choose the message that /start sends")
+    menu = rows_of(d.get("menu", []), actions, False)
+    labels = [b["text"] for row in menu for b in row]
+    if len(set(labels)) != len(labels):  # Telegram only tells the bot the name that was tapped
+        raise ValueError("Two menu buttons have the same name")
     return {"on": bool(d.get("on")), "start": start, "values": values, "actions": actions,
-            "menu": rows_of(d.get("menu", []), actions, False), "commands": commands}
+            "menu": menu, "commands": commands}
 
 
 # ---------- talking to the bot's users ----------
