@@ -43,6 +43,17 @@ def forget(bot_id):
             core.save(FILE, data)
 
 
+def summary(bot_id):
+    """What the Bots page shows about a bot's users and builder."""
+    with core.lock:
+        saved = data.get(bot_id) or {"config": EMPTY, "users": {}}
+        config, users = saved["config"], saved["users"].values()
+        return {"people": len(users), "banned": sum(bool(u.get("banned")) for u in users),
+                "left": sum(bool(u.get("blocked")) for u in users), "builder": config.get("on", False),
+                "ready": bool(config.get("start")), "join": config.get("join", {}).get("channel", ""),
+                "invite": bool(config.get("invite", {}).get("value")), "sending": sending.get(bot_id)}
+
+
 def number(value):
     value = float(value)
     if not math.isfinite(value) or abs(value) > 1e12:
@@ -342,7 +353,7 @@ def reward(bot_id, config, user):
     """Pay whoever invited this new person, once."""
     with core.lock:
         friend = entry(bot_id)["users"].get(user.pop("ref", None))
-        if not friend:
+        if not friend or friend.get("banned"):
             return
         friend["invites"] = friend.get("invites", 0) + 1
         invite = config.get("invite") or EMPTY["invite"]
@@ -388,6 +399,10 @@ def handle(bot_id, update):
                 user["ref"] = friend
         core.save(FILE, data)
     config = entry(bot_id)["config"]
+    if user and user.get("banned"):  # blocked from the panel: stay silent
+        if query:
+            core.tg(token, "answerCallbackQuery", callback_query_id=query["id"])
+        return True
     if query and query.get("data") == "joined" and user and config["on"]:
         ok = joined(bot_id, config, sender["id"])
         core.tg(token, "answerCallbackQuery", callback_query_id=query["id"],
@@ -470,13 +485,22 @@ def api():
         if request.method == "GET":
             users = sorted(saved["users"].items(), key=lambda kv: -kv[1]["last"])
             return jsonify(config={**EMPTY, **saved["config"]}, total=len(users), sending=sending.get(bot_id),
-                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0)}
+                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0), "banned": v.get("banned", False)}
                                   for k, v in users[:200]])
     try:
         if d.get("kind") == "value":
             with core.lock:
                 saved["users"][d["user"]]["values"][d["name"]] = number(d["amount"])
                 core.save(FILE, data)
+        elif d.get("kind") == "ban":
+            with core.lock:
+                saved["users"][d["user"]]["banned"] = bool(d.get("on"))
+                core.save(FILE, data)
+        elif d.get("kind") == "send":
+            text, entities = core.styled(str(d.get("text", "")).strip())
+            if d.get("user") not in saved["users"] or not text or core.utf16(text) > 4096:
+                raise ValueError("Write a message of up to 4096 characters")
+            deliver(bot_id, int(d["user"]), text, entities)
         elif d.get("kind") == "broadcast":
             media = media_of(d.get("media"))
             text, entities = core.styled(str(d.get("text", "")).strip())
@@ -485,13 +509,14 @@ def api():
             with core.lock:
                 if sending.get(bot_id, {}).get("running"):
                     raise ValueError("A broadcast is already being sent")
-                ids = [k for k, v in saved["users"].items() if not v["blocked"]]
+                ids = [k for k, v in saved["users"].items() if not v["blocked"] and not v.get("banned")]
                 if not ids:
                     raise ValueError("Nobody has started this bot yet")
                 sending[bot_id] = {"sent": 0, "failed": 0, "total": len(ids), "running": True}
             threading.Thread(target=broadcast, args=(bot_id, ids, text, entities, media), daemon=True).start()
         else:
-            config = clean_config(d["config"])
+            raw = {**EMPTY, **saved["config"], "on": bool(d.get("on"))} if d.get("kind") == "toggle" else d["config"]
+            config = clean_config(raw)
             token = core.bots[bot_id]["token"]
             channel = config["join"]["channel"]
             if channel:

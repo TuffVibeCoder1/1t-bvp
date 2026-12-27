@@ -96,6 +96,10 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 
 Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu` for the buttons. Add your HTTPS panel address there to open the panel as a Telegram app.
 
+## 🤖 Bots dashboard
+
+The Bots page shows totals, a card for each bot and a colored tile for each of its parts. Tap **Manage** to open one bot: pause it, turn Builder replies on or off, switch channel reactions, message or block people, or remove it.
+
 ## 🧩 Bot Builder
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.

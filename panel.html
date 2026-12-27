@@ -145,6 +145,15 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 .bigbar{display:flex;justify-content:space-between;gap:.6rem;margin-bottom:.6rem}
 #b-body.big{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);padding:.6rem}#b-body.big .phone{max-width:40rem}#b-body.big .bigbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:.4rem 0}#b-body.big>.field{max-width:40rem;margin-inline:auto;margin-bottom:.6rem}
 #toast{z-index:30}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-bottom:.8rem}@media(min-width:60rem){.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sum .card{margin:0;padding:.8rem}.sum .num{font-size:1.6rem}.meter{display:flex;height:.35rem;border-radius:1rem;overflow:hidden;background:var(--soft);margin-top:.5rem}
+.meter i{display:block}.ok{--c:#2fae7a}.warn{--c:#f5b83d}.bad{--c:#ef6f72}.off{--c:var(--soft)}.meter i,.tile{background:var(--c)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.8rem;margin-bottom:1rem}.grid2 .card{margin:0;padding:.9rem}
+.tiles{display:flex;flex-wrap:wrap;gap:.3rem;margin:.7rem 0}.tile{width:1.9rem;height:2.3rem;padding:0;border-radius:.35rem;border:1px solid var(--line);font-size:.85rem}.tile.on{outline:2px solid var(--ink)}
+.tip{background:var(--soft);border-radius:.7rem;padding:.6rem .8rem;margin-bottom:.6rem;font-size:13px}
+.dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:var(--c);margin-right:.4rem}
+.part{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--line)}.part>div{flex:1;min-width:9rem}
+.bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.8rem}.bar h1,.bar h3{margin:0}#board>.bar:first-child,#bot-page>.bar{padding-right:3rem}.dot.off{background:var(--dim);opacity:.5}
 .tg-tools{display:flex;flex-wrap:wrap;gap:.3rem}.phone .tg-tools button{padding:.2rem .65rem;font-size:12px;background:#1c1c1e;color:#a1a1aa;border-color:#2c2c2e}
 .tg-more{border-top:1px solid #2c2c2e;padding-top:.5rem}.tg-more summary{cursor:pointer;color:#a1a1aa;font-size:13px;margin-bottom:.5rem}
 .sheet{background:#1c1c1e;border:1px solid #5278f5;border-radius:.9rem;padding:.7rem;display:grid;gap:.3rem}.sheet .row button{padding:.4rem .75rem}
@@ -177,10 +186,9 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 <div class="card wide"><div class="cols"><div><small>SERVER UPTIME</small><b id="up-os">…</b></div><div><small>PANEL UPTIME</small><b id="up-panel">…</b></div><div><small>PANEL RAM</small><b id="p-ram">…</b></div><div><small>THREADS</small><b id="p-threads">…</b></div></div>
 <div class="ipline"><small>SERVER IP ADDRESS</small><b id="ip">••• ••• •••</b><button class="mini" onclick="showIp()" aria-label="Show or hide the IP address"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></svg></button></div></div></div>
 
-<div data-view="bots" hidden><h1>Bots</h1>
-<div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
-<div class="card"><h3>Make bots alike</h3><p class="dim">Copy one bot’s caption text, auto replies and reactions to other bots. It replaces their settings in all their channels, and channels they connect later start with the same ones.</p><label class="field">Copy from<select id="from" onchange="drawTargets()"></select></label><div class="row" id="targets" style="margin-bottom:.9rem"></div><button class="go" id="alike" onclick="copyBot()">Copy settings</button></div>
-<div class="card"><h3 id="count">Your bots</h3><div id="list"></div></div></div>
+<div data-view="bots" hidden><div id="board"></div><div id="bot-page" hidden></div>
+<div id="bot-tools"><div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
+<details class="card"><summary><b>Make bots alike</b></summary><p class="dim">Copy one bot’s caption text, auto replies and reactions to other bots. It replaces their settings in all their channels, and channels they connect later start with the same ones.</p><label class="field">Copy from<select id="from" onchange="drawTargets()"></select></label><div class="row" id="targets" style="margin-bottom:.9rem"></div><button class="go" id="alike" onclick="copyBot()">Copy settings</button></details></div></div>
 
 <div data-view="builder" hidden></div>
 
@@ -356,13 +364,7 @@ async function refresh(){
   bots=d;const old=$('bot').value;
   $('bot').replaceChildren(...d.map(b=>new Option(b.name,b.id)));
   if(d.some(b=>b.id===old))$('bot').value=old;
-  $('count').textContent=`Your bots (${d.length} of 20)`;
-  $('list').replaceChildren(...d.map(b=>{
-    const row=el('div','','item row'),x=el('button','Remove');
-    x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Confirm removal';return}
-      if(await api('/api/action',{kind:'remove',bot:b.id}))refresh()};
-    row.append(el('b',b.name),el('span',b.error||`${Object.keys(b.channels).length} channels`,'dim'),x);return row}));
-  if(!d.length)$('list').append(el('p','No bots yet. Paste a token to add one.','dim'));
+  window.drawBots?.();
   fillFrom();fill();
 }
 function fillFrom(){
@@ -646,3 +648,4 @@ stats();setInterval(stats,2000);refresh();overview();checkUpdate();
 
 <script src="/extras.js"></script>
 <script src="/builder.js"></script>
+<script src="/bots.js"></script>

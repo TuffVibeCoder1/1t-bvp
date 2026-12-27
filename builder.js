@@ -288,5 +288,6 @@ $('b-example').onclick=()=>{
   picked=here=null;history=[];touch();draw();toast('Example loaded. Press Save.');
 };
 document.querySelector('[data-page=builder]').addEventListener('click',show);
+window.openBuilder=async(id,part='chat')=>{openPage('builder');await show();$('b-bot').value=id;tab=part;await load()};
 new MutationObserver(()=>{if(view.hidden&&big){big=false;draw()}}).observe(view,{attributeFilter:['hidden']});
 })();
