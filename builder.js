@@ -19,6 +19,21 @@ const messages=(first='Choose a message')=>[['',first],...Object.entries(cfg.act
 // the editor looks like the chat: what you see there is what people get
 let here=null,pressed='/start',history=[],extraOpen=false,botName='';
 const newMessage=(name,text)=>{const k=uid();cfg.actions[k]={name,text,buttons:[],wait:0};return k};
+// pick a photo, song or video and keep it on the server
+function attach(current,set){
+  const wrap=el('div','','tg-file');
+  if(current){wrap.append(el('span','📎 '+current.name),button('✕ Remove',()=>set(null)));return wrap}
+  const label=el('label','📎 Add photo, song or video'),file=node('input','','',{type:'file',accept:'image/*,video/*,.mp3,.m4a,.ogg',hidden:true});
+  file.onchange=async()=>{
+    const form=new FormData();form.append('file',file.files[0]);toast('Uploading…');
+    let d;
+    try{d=await(await fetch('/api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}
+    catch{d={error:'Upload failed. The limit is 50 MB.'}}
+    if(d.error){toast(d.error);return}
+    toast('Attached');set(d);
+  };
+  label.append(file);wrap.append(label);return wrap;
+}
 const everyButton=()=>[...cfg.menu.flat(),...Object.values(cfg.actions).flatMap(a=>a.buttons.flat())];
 function newName(){let n=1;const used=everyButton().map(b=>b.text);while(used.includes('Button '+n))n++;return 'Button '+n}
 function goTo(key,said){if(here&&here!==key)history.push([here,pressed]);here=key;pressed=said;draw()}
@@ -90,11 +105,11 @@ function chat(){
   const text=node('textarea','','',{value:a.text,dir:'auto',rows:2,ariaLabel:'Message text',placeholder:'Write the message'});
   const grow=()=>{text.style.height='auto';text.style.height=text.scrollHeight+'px'};
   text.oninput=()=>{a.text=text.value;touch();grow()};
-  bubble.append(text);
+  bubble.append(attach(a.media,m=>{if(m)a.media=m;else delete a.media;touch();draw()}),text);
   const wrap=(before,after)=>{const [s,e]=[text.selectionStart,text.selectionEnd];text.setRangeText(before+text.value.slice(s,e)+after,s,e,'end');text.oninput();text.focus()};
   const tools=el('div','','tg-tools');
   [['B','b'],['I','i'],['U','u']].forEach(([label,tag])=>tools.append(button(label,()=>wrap(`<${tag}>`,`</${tag}>`))));
-  ['name',...cfg.values.map(v=>v.name)].forEach(v=>tools.append(button('+'+v,()=>wrap(`{${v}}`,''))));
+  ['name','link','invites',...cfg.values.map(v=>v.name)].forEach(v=>tools.append(button('+'+v,()=>wrap(`{${v}}`,''))));
   talk.append(el('div',pressed,'tg-me'),bubble,keys(a.buttons,true),tools);
   requestAnimationFrame(grow);
 
@@ -127,6 +142,32 @@ function draw(){
     const jump=select(Object.entries(cfg.actions).map(([k,a])=>[k,k===cfg.start?'/start':a.name]),here,()=>{});
     jump.onchange=()=>{picked=null;goTo(jump.value,cfg.actions[jump.value].name)};
     body.append(field('Message you are editing',jump),chat());
+  }else if(tab==='grow'){
+    const i=cfg.invite,j=cfg.join;
+    body.append(box(el('h3','🏆 Invite friends'),el('p','Each person gets their own link. They are rewarded when someone new joins through it.','dim'),
+      field('Reward them with',select([['','Nothing, only count them'],...cfg.values.map(v=>[v.name,v.name])],i.value,v=>i.value=v)),
+      field('Amount for each friend',input(i.reward,v=>i.reward=v,{type:'number',min:0,step:'any'})),
+      button('Add an Invite button to the menu',()=>{
+        prepare();
+        if(everyButton().some(b=>b.text==='🏆 Invite friends')){toast('It is already there');return}
+        if(!cfg.values.length){cfg.values.push({name:'coins',start:0});i.value='coins';i.reward=5}
+        const key=newMessage('Invite friends','Send this link to your friends:\n{link}\n\nFriends who joined: {invites}');
+        cfg.menu.push([{text:'🏆 Invite friends',go:key}]);here=key;pressed='🏆 Invite friends';tab='chat';touch();draw();toast('Added. Press Save.');
+      })),
+      box(el('h3','📢 Join a channel first'),el('p','People must join your channel before the bot answers. Make the bot an admin of that channel. Leave empty to turn this off.','dim'),
+        field('Channel',input(j.channel,v=>j.channel=v,{placeholder:'@yourchannel',autocapitalize:'none'})),
+        field('Invite link (only for a private channel)',input(j.link,v=>j.link=v,{placeholder:'https://t.me/+…'})),
+        field('What the bot says',input(j.text,v=>j.text=v,{placeholder:'Please join our channel first',dir:'auto'}))));
+  }else if(tab==='cast'){
+    const text=node('textarea','','',{value:cast.text,dir:'auto',placeholder:'Your message to everyone',oninput:e=>cast.text=e.target.value});
+    const status=el('p',progress(),'dim');status.id='b-progress';
+    const send=button('Send to everyone',async()=>{
+      if(!send.textContent.startsWith('Confirm')){send.textContent=`Confirm: send to ${total} people`;return}
+      send.textContent='Send to everyone';
+      if(await api('/api/builder',{bot:$('b-bot').value,kind:'broadcast',text:cast.text,media:cast.media})){cast={text:'',media:null};draw();watch()}
+    },'go');
+    body.append(box(el('h3','📣 Broadcast'),el('p','Goes to everyone who started this bot and did not block it. <b>, <i> and <u> work.','dim'),
+      text,attach(cast.media,m=>{cast.media=m;draw()}),send,status));
   }else if(tab==='commands'){
     const c=box(el('h3','Commands'),el('p','/start is always there.','dim'));
     cfg.commands.forEach((x,i)=>{const row=el('div','','item row');
@@ -145,7 +186,7 @@ function draw(){
     const c=box(el('h3',`People (${total})`),el('p','Everyone who has messaged this bot while the panel was running. The newest 200 are shown.','dim'));
     users.forEach(u=>{
       const row=el('div','','item');
-      row.append(el('b',u.name||'No name'),el('div',`${u.username?'@'+u.username+' · ':''}ID ${u.id}${u.blocked?' · blocked the bot':''}`,'dim'),
+      row.append(el('b',u.name||'No name'),el('div',`${u.username?'@'+u.username+' · ':''}ID ${u.id}${(u.invites?` · invited ${u.invites}`:'')+(u.blocked?' · blocked the bot':'')}`,'dim'),
         el('div',`Joined ${new Date(u.first*1000).toLocaleDateString()} · last seen ${new Date(u.last*1000).toLocaleString()}`,'dim'));
       cfg.values.forEach(v=>{
         if(!(v.name in u.values))return;
@@ -162,12 +203,18 @@ function draw(){
     body.append(c);
   }
 }
+let cast={text:'',media:null},sent=null,watching;
+const progress=()=>sent?`${sent.running?'Sending':'Finished'}: ${sent.sent} of ${sent.total} sent${sent.failed?`, ${sent.failed} failed`:''}`:'';
+function watch(){
+  clearInterval(watching);
+  watching=setInterval(async()=>{await fetchUsers();const p=$('b-progress');if(p)p.textContent=progress();if(!sent?.running)clearInterval(watching)},1500);
+}
 const fetchBot=()=>api('/api/builder?bot='+encodeURIComponent($('b-bot').value));
-async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total}}
+async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total;sent=d.sending}}
 async function load(keep){
   if(!keep){here=null;history=[];pressed='/start'}
   cfg=null;picked=null;dirty=false;$('b-save').textContent='Save';
-  if($('b-bot').value){const d=await fetchBot();if(d){cfg=d.config;users=d.users;total=d.total;botName=$('b-bot').selectedOptions[0].text}}
+  if($('b-bot').value){const d=await fetchBot();if(d){cfg=d.config;users=d.users;total=d.total;sent=d.sending;botName=$('b-bot').selectedOptions[0].text}}
   draw();
 }
 async function show(){
@@ -177,8 +224,8 @@ async function show(){
   if(list.some(b=>b.id===old))$('b-bot').value=old;
   if(!dirty||$('b-bot').value!==old)load();
 }
-[['chat','Chat'],['commands','Commands'],['values','Values'],['people','People']].forEach(([k,t])=>{
-  const b=button(t,async()=>{tab=k;picked=null;if(k==='people'&&cfg)await fetchUsers();draw()});b.dataset.b=k;$('b-tabs').append(b)});
+[['chat','Chat'],['grow','Grow'],['cast','Broadcast'],['commands','Commands'],['values','Values'],['people','People']].forEach(([k,t])=>{
+  const b=button(t,async()=>{tab=k;picked=null;if((k==='people'||k==='cast')&&cfg)await fetchUsers();draw();if(k==='cast'&&sent?.running)watch()});b.dataset.b=k;$('b-tabs').append(b)});
 $('b-bot').onchange=()=>load();
 $('b-on').onchange=()=>{if(cfg){cfg.on=$('b-on').checked;touch()}};
 $('b-save').onclick=async()=>{
@@ -191,7 +238,7 @@ $('b-example').onclick=()=>{
   if(Object.keys(cfg.actions).length&&!b.textContent.startsWith('Confirm')){b.textContent='Confirm: replace my setup';setTimeout(()=>b.textContent='Load an example',5000);return}
   b.textContent='Load an example';
   const msg=(name,text,more)=>({name,text,buttons:[],wait:0,...more});
-  cfg={on:cfg.on,start:'welcome',values:[{name:'coins',start:10}],
+  cfg={on:cfg.on,invite:{value:'coins',reward:5},join:cfg.join,start:'welcome',values:[{name:'coins',start:10}],
     actions:{welcome:msg('Welcome','Hello <b>{name}</b> 👋\nPick a button below.'),
       me:msg('My account','Your ID: {id}\nCoins: {coins}'),
       bonus:msg('Daily bonus','🎁 +5 coins. You now have {coins}.',{wait:24,change:{value:'coins',op:'+',num:5}}),
