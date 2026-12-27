@@ -96,12 +96,18 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 
 Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu` for the buttons. Add your HTTPS panel address there to open the panel as a Telegram app.
 
+## 🤖 Bots dashboard
+
+The Bots page shows totals, a card for each bot and a colored tile for each of its parts. Tap **Manage** to open one bot: pause it, turn Builder replies on or off, switch channel reactions, message or block people, or remove it.
+
 ## 🧩 Bot Builder
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
 
 - **Chat:** a screen that looks like Telegram. Type inside the message bubble, and tap **+** to add a button. A new button gets its own reply. Tap a button to rename, move or delete it.
 - **Math and timer:** under each message: add, take, multiply, divide or set a value, and set a waiting time.
+- **Buttons:** blue, green or red, with quick emojis and copy. A button under a message can send a reply, open a link or mini app, copy a text or show a popup.
+- **Conditions:** if / else-if / else on a value, invited friends or a random number, to send a different message.
 - **Files:** attach a photo, song or video to any message.
 - **Grow:** invite links with a reward for each new friend, and “join my channel first”.
 - **Broadcast:** send one message to everyone who started the bot.

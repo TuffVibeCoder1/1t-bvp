@@ -171,6 +171,8 @@ def sign(bot_id, chat, message, signature):
 def on_post(bot_id, chat, message):
     """Edit, react and reply to a new post, as the channel's settings say."""
     bot = bots[bot_id]
+    if bot.get("paused"):
+        return
     channel = bot["channels"][chat]
     token, message_id = bot["token"], message["message_id"]
     if channel.get("react"):
@@ -220,6 +222,8 @@ def poll(bot_id):
             continue
         for u in updates:
             offset = u["update_id"] + 1
+            if bot.get("paused"):  # read and drop, so nothing floods out on resume
+                continue
             try:
                 if builder.handle(bot_id, u):
                     continue
@@ -335,6 +339,11 @@ def home():
     return send_file(BASE / "panel.html")
 
 
+@app.get("/bots.js")
+def bots_js():
+    return send_file(BASE / "bots.js")
+
+
 @app.get("/builder.js")
 def builder_js():
     return send_file(BASE / "builder.js")
@@ -381,7 +390,8 @@ def logs():
 def list_bots():
     with lock:
         return jsonify([{"id": i, "name": b["name"], "error": errors.get(i),
-                         "channels": b["channels"], "defaults": bool(b.get("defaults"))} for i, b in bots.items()])
+                         "channels": b["channels"], "defaults": bool(b.get("defaults")),
+                         "paused": bool(b.get("paused")), **builder.summary(i)} for i, b in bots.items()])
 
 
 @app.post("/api/bots")
@@ -400,6 +410,19 @@ def add_bot():
         bots[bot_id] = {"name": "@" + info["username"], "token": token, "channels": {}}
         save(BOTS, bots)
     threading.Thread(target=poll, args=(bot_id,), daemon=True).start()
+    return jsonify(ok=True)
+
+
+@app.post("/api/bots/pause")
+def pause_bot():
+    d = request.json
+    with lock:
+        bot = bots.get(d.get("bot"))
+        if not bot:
+            return jsonify(error="Choose a bot"), 400
+        bot["paused"] = bool(d.get("paused"))
+        save(BOTS, bots)
+    log.info("%s: %s", bot["name"], "paused" if bot["paused"] else "resumed")
     return jsonify(ok=True)
 
 

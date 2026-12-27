@@ -7,7 +7,7 @@ view.innerHTML=`<h1>Bot Builder</h1>
 <div id="b-body"></div>`;
 let cfg=null,users=[],total=0,tab='chat',picked=null,dirty=false;
 const uid=()=>Math.random().toString(36).slice(2,10);
-const touch=()=>{dirty=true;$('b-save').textContent='Save changes'};
+const touch=()=>{dirty=true;$('b-save').textContent='Save changes';const s=document.querySelector('.bigbar .go');if(s)s.textContent='Save changes'};
 const node=(tag,text,cls,props)=>Object.assign(el(tag,text,cls),props||{});
 const input=(value,set,props)=>node('input','','',{value:value??'',oninput:e=>{set(e.target.value);touch()},...props});
 const select=(options,value,set)=>{const s=el('select');options.forEach(([v,t])=>s.append(new Option(t,v)));s.value=value??'';s.onchange=()=>{set(s.value);touch()};return s};
@@ -52,7 +52,7 @@ function keys(rows,inline){
   };
   rows.forEach(row=>{
     const line=el('div','','kline');
-    row.forEach(b=>line.append(node('button',(b.text||'…')+(b.url?' ↗':''),picked===b?'key on':'key',{type:'button',dir:'auto',onclick:()=>{
+    row.forEach(b=>line.append(node('button',(b.text||'…')+(b.url!==undefined?' ↗':b.app!==undefined?' 📱':b.copy!==undefined?' 📋':b.alert!==undefined?' 💬':''),`key s-${b.style||'none'}${picked===b?' on':''}`,{type:'button',dir:'auto',onclick:()=>{
       picked=b;if(!inline&&cfg.actions[b.go])goTo(b.go,b.text);else draw()}})));
     if(row.length<(inline?4:3))line.append(button('+',()=>add(row),'plus'));
     pad.append(line);
@@ -63,6 +63,8 @@ function keys(rows,inline){
 }
 
 // the settings of the tapped button, right under its row
+const KINDS_={url:'🔗 Open a link',app:'📱 Open a mini app',copy:'📋 Copy a text',alert:'💬 Show a popup'};
+const HINTS={url:['Link','https://'],app:['Web page to open inside Telegram','https://'],copy:['Text to copy','Card number, code…'],alert:['Popup text','Up to 200 letters']};
 function sheet(rows,inline){
   const box_=el('div','','sheet'),b=picked,r=rows.findIndex(x=>x.includes(b)),i=rows[r].indexOf(b);
   const change=()=>{for(let n=rows.length-1;n>=0;n--)if(!rows[n].length)rows.splice(n,1);touch();draw()};
@@ -72,25 +74,57 @@ function sheet(rows,inline){
     if(!to){if(rows[r].length<2)return;to=[];step<0?rows.unshift(to):rows.push(to)}
     rows.find(x=>x.includes(b)).splice(i,1);to.splice(Math.min(i,to.length),0,b);change();
   };
-  const name=input(b.text,v=>{
+  const rename=v=>{
     const target=cfg.actions[b.go];if(target&&target.name===b.text&&v)target.name=v;
     if(pressed===b.text)pressed=v;
     b.text=v;const on=$('b-body').querySelector('.key.on');if(on)on.textContent=v||'…';
-  },{dir:'auto'});
-  const kind=b.url!==undefined?'url':b.go;
-  const what=select([...messages(),['+','➕ A new message'],...(inline?[['url','🔗 Open a link']]:[])],kind,v=>{
-    delete b.url;delete b.go;
-    if(v==='url')b.url='https://';else b.go=v==='+'?newMessage(b.text,'Write the reply for this button'):v;
+  };
+  const name=input(b.text,rename,{dir:'auto'}),faces=el('div','','faces');
+  ['🎁','🛒','👤','💰','🏆','⭐','🔥','📢','❓','⚙️','✅','🔙'].forEach(x=>faces.append(button(x,()=>{rename(x+' '+b.text);name.value=b.text;touch()})));
+  const colours=el('div','','colours');
+  [['','Default'],['primary','Blue'],['success','Green'],['danger','Red']].forEach(([v,t])=>colours.append(button(t,()=>{if(v)b.style=v;else delete b.style;touch();draw()},'s-'+(v||'none')+((b.style||'')===v?' chosen':''))));
+  const kind=Object.keys(KINDS_).find(k=>b[k]!==undefined)||b.go;
+  const what=select([...messages(),['+','➕ A new message'],...(inline?Object.entries(KINDS_):[])],kind,v=>{
+    Object.keys(KINDS_).forEach(k=>delete b[k]);delete b.go;
+    if(KINDS_[v])b[v]=v==='url'||v==='app'?'https://':'';else b.go=v==='+'?newMessage(b.text,'Write the reply for this button'):v;
     if(!inline&&b.go)goTo(b.go,b.text);else draw();
   });
-  box_.append(field('Button name',name),field('It sends',what));
-  if(b.url!==undefined)box_.append(field('Link',input(b.url,v=>b.url=v,{placeholder:'https://'})));
-  const tools=el('div','','row');
-  tools.append(button('←',()=>side(-1)),button('→',()=>side(1)),button('↑',()=>vertical(-1)),button('↓',()=>vertical(1)),
-    button('Delete',()=>{rows[r].splice(i,1);picked=null;change()},'danger'),button('Done',()=>{picked=null;draw()},'go'));
+  box_.append(field('Button name',name),faces,field('Colour',colours),field('When tapped',what));
+  if(HINTS[kind])box_.append(field(HINTS[kind][0],input(b[kind],v=>b[kind]=v,{placeholder:HINTS[kind][1],dir:'auto'})));
+  const tools=el('div','','moves');
+  tools.append(button('←',()=>side(-1)),button('→',()=>side(1)),button('↑',()=>vertical(-1)),button('↓',()=>vertical(1)));
+  const acts=el('div','','row');
+  acts.append(button('⧉ Copy',()=>{
+    let label=b.text,n=2;if(!inline)while(cfg.menu.flat().some(x=>x.text===label))label=b.text+' '+n++;
+    picked={...b,text:label};if(rows[r].length<(inline?4:3))rows[r].splice(i+1,0,picked);else rows.splice(r+1,0,[picked]);change()}),
+    button('🗑 Delete',()=>{rows[r].splice(i,1);picked=null;change()},'danger'),button('✓ Done',()=>{picked=null;draw()},'go'));
   if(inline&&cfg.actions[b.go])box_.append(button('Edit its reply ➜',()=>{picked=null;goTo(b.go,b.text)}));
-  box_.append(tools);
+  box_.append(tools,acts);
   return box_;
+}
+
+// if / else-if / else: send a different message depending on what the person has
+function conditions(a){
+  const wrap=el('div','','rules');
+  wrap.append(el('b','🔀 Conditions'));
+  const rules=a.rules||[];
+  if(!rules.length)wrap.append(el('p','Send a different message depending on coins, invited friends or luck.','dim'));
+  rules.forEach((r,n)=>{
+    const rule=el('div','','rule'),test=el('div','','test');
+    test.append(select([...cfg.values.map(v=>[v.name,v.name]),['invites','invited friends'],['random','random 1–100']],r.value,v=>r.value=v),
+      select([['>=','≥'],['<=','≤'],['>','>'],['<','<'],['=','='],['!=','≠']],r.op,v=>r.op=v),input(r.num,v=>r.num=v,{type:'number',step:'any'}));
+    const others=messages().filter(([k])=>k!==here);
+    const then=select([...others,['+','➕ A new message']],r.go,v=>{r.go=v==='+'?newMessage('Reply '+(Object.keys(cfg.actions).length+1),'Write this reply'):v;draw()});
+    const row=el('div','','row');
+    if(cfg.actions[r.go])row.append(button('Edit that message ➜',()=>{picked=null;goTo(r.go,cfg.actions[r.go].name)}));
+    row.append(button('Remove',()=>{rules.splice(n,1);touch();draw()}));
+    rule.append(el('b',n?'ELSE IF':'IF'),test,field('THEN send',then),row);
+    wrap.append(rule);
+  });
+  if(rules.length)wrap.append(el('p','ELSE send the message written above.','dim'));
+  wrap.append(button(rules.length?'+ Else if':'+ Add a condition',()=>{
+    (a.rules=rules).push({value:cfg.values[0]?.name||'random',op:'>=',num:cfg.values.length?10:50,go:''});touch();draw()},'plus'));
+  return wrap;
 }
 
 function chat(){
@@ -124,8 +158,9 @@ function chat(){
     delete cfg.actions[here];
     const keep=rows=>rows.map(r=>r.filter(b=>b.go!==here)).filter(r=>r.length);
     cfg.menu=keep(cfg.menu);Object.values(cfg.actions).forEach(x=>x.buttons=keep(x.buttons));
-    cfg.commands=cfg.commands.filter(x=>x.go!==here);here=null;picked=null;touch();draw()},'danger'));
-  talk.append(more);
+    cfg.commands=cfg.commands.filter(x=>x.go!==here);
+    Object.values(cfg.actions).forEach(x=>{if(x.rules)x.rules=x.rules.filter(r=>r.go!==here)});here=null;picked=null;touch();draw()},'danger'));
+  talk.append(conditions(a),more);
 
   const bar=el('div','','tg-bar');bar.append(el('span','☺'),el('em','Message'),el('span','📎'),el('span','🎤'));
   phone.append(head,talk,bar,keys(cfg.menu,false));
@@ -134,6 +169,7 @@ function chat(){
 
 function draw(){
   const body=$('b-body');body.replaceChildren();
+  body.classList.toggle('big',big&&tab==='chat'&&!!cfg);
   all('#b-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.b===tab));
   if(!cfg){body.append(box(el('p','Add a bot on the Bots page first.','dim')));return}
   $('b-on').checked=cfg.on;
@@ -141,7 +177,9 @@ function draw(){
     prepare();
     const jump=select(Object.entries(cfg.actions).map(([k,a])=>[k,k===cfg.start?'/start':a.name]),here,()=>{});
     jump.onchange=()=>{picked=null;goTo(jump.value,cfg.actions[jump.value].name)};
-    body.append(field('Message you are editing',jump),chat());
+    const bar=el('div','','bigbar');
+    bar.append(button(big?'✕ Close':'⛶ Full screen',()=>{big=!big;draw()}),button(dirty?'Save changes':'Save',()=>$('b-save').click(),'go'));
+    body.append(bar,field('Message you are editing',jump),chat());
   }else if(tab==='grow'){
     const i=cfg.invite,j=cfg.join;
     body.append(box(el('h3','🏆 Invite friends'),el('p','Each person gets their own link. They are rewarded when someone new joins through it.','dim'),
@@ -209,6 +247,7 @@ function watch(){
   clearInterval(watching);
   watching=setInterval(async()=>{await fetchUsers();const p=$('b-progress');if(p)p.textContent=progress();if(!sent?.running)clearInterval(watching)},1500);
 }
+let big=false;
 const fetchBot=()=>api('/api/builder?bot='+encodeURIComponent($('b-bot').value));
 async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total;sent=d.sending}}
 async function load(keep){
@@ -235,7 +274,7 @@ $('b-save').onclick=async()=>{
 $('b-example').onclick=()=>{
   if(!cfg)return;
   const b=$('b-example');
-  if(Object.keys(cfg.actions).length&&!b.textContent.startsWith('Confirm')){b.textContent='Confirm: replace my setup';setTimeout(()=>b.textContent='Load an example',5000);return}
+  if((dirty||cfg.menu.length||Object.keys(cfg.actions).length>1)&&!b.textContent.startsWith('Confirm')){b.textContent='Confirm: replace my setup';setTimeout(()=>b.textContent='Load an example',5000);return}
   b.textContent='Load an example';
   const msg=(name,text,more)=>({name,text,buttons:[],wait:0,...more});
   cfg={on:cfg.on,invite:{value:'coins',reward:5},join:cfg.join,start:'welcome',values:[{name:'coins',start:10}],
@@ -249,4 +288,6 @@ $('b-example').onclick=()=>{
   picked=here=null;history=[];touch();draw();toast('Example loaded. Press Save.');
 };
 document.querySelector('[data-page=builder]').addEventListener('click',show);
+window.openBuilder=async(id,part='chat')=>{openPage('builder');await show();$('b-bot').value=id;tab=part;await load()};
+new MutationObserver(()=>{if(view.hidden&&big){big=false;draw()}}).observe(view,{attributeFilter:['hidden']});
 })();
