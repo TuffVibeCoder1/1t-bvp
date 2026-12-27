@@ -50,7 +50,7 @@ loadFeed=async function(){
 };
 const admin=el('div','','card');
 admin.innerHTML='<h3>Admin-Bot</h3><p class="dim" id="astate"></p><p class="dim">Use a new bot. Press Start in its chat first, then enter your numeric Telegram user ID.</p><div class="row"><input id="atoken" type="password" placeholder="Admin-Bot token"><input id="aowner" inputmode="numeric" placeholder="Your user ID"><button class="go" onclick="extra(\'admin-save\',{token:$(\'atoken\').value,owner:$(\'aowner\').value})">Connect</button><button onclick="extra(\'admin-remove\')">Disconnect</button></div>';
-document.querySelector('[data-view=settings]').append(admin);
+document.querySelector('[data-sec=bot]').append(admin);
 async function loadExtra(){
   const d=await api('/api/extra');if(!d)return;
   $('astate').textContent=d.admin?'Connected':'Not connected';

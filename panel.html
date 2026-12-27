@@ -68,16 +68,34 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 [hidden]{display:none!important}
 #toast{position:fixed;right:1rem;bottom:1rem;background:var(--card);border:1px solid var(--a);border-radius:.8rem;padding:.8rem 1.1rem;box-shadow:0 18px 40px -18px #000a;z-index:9}
 @media(max-width:48rem){body{display:block;padding-bottom:5rem}nav{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:auto;flex-direction:row;justify-content:space-around;border:0;border-top:1px solid var(--line);padding:.4rem;background:var(--card);z-index:5}nav b{display:none}nav button{flex-direction:column;gap:0;font-size:11px;padding:.35rem .4rem;text-align:center}nav button.on{box-shadow:none}main{padding:1.2rem 1rem}#toast{bottom:5.5rem}}
+em{font-style:normal}
+#swatch{position:fixed;top:.9rem;right:.9rem;width:2.1rem;height:2.1rem;padding:0;border-radius:.6rem;border:2px solid var(--card);background:linear-gradient(135deg,var(--a) 50%,var(--a2) 50%);box-shadow:0 6px 18px -6px var(--a);z-index:8}
+#swatch:hover{transform:rotate(8deg) scale(1.08)}
+nav{transition:width .2s}
+@media(min-width:48.01rem){body.mini nav{width:4.6rem;padding-inline:.6rem}body.mini nav em{display:none}body.mini nav button{justify-content:center;padding-inline:0}body.mini nav b{justify-content:center;margin-inline:0}}
+#fold{margin-top:auto}body.mini #fold span{transform:rotate(180deg)}
+.hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:1rem;padding:1.6rem;margin-bottom:1rem;border-radius:1.3rem;border:1px solid var(--line);background:linear-gradient(120deg,color-mix(in srgb,var(--a) 22%,var(--card)),var(--card) 55%,color-mix(in srgb,var(--a2) 16%,var(--card)))}
+.hero h1{margin:.1rem 0;font-size:2rem}.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.5rem .9rem;min-width:5.5rem}.chip b{display:block;font-size:1.2rem;letter-spacing:-.02em}
+.gauges .card{transition:transform .2s,border-color .2s}.gauges .card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--a) 50%,transparent)}
+.grid{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem}
+.danger:hover{border-color:#f43f5e;color:#f43f5e}
+a{color:var(--a)}
+@media(max-width:48rem){#fold{display:none}body.mini nav{width:auto}.hero h1{font-size:1.5rem}}
 </style>
-<nav><b><i>⚡</i>1TB-VP</b>
-<button data-page="dash"><span aria-hidden="true">◧</span>Dashboard</button><button data-page="bots"><span aria-hidden="true">⬢</span>Bots</button><button data-page="channels"><span aria-hidden="true">➤</span>Channels</button><button data-page="proxy"><span aria-hidden="true">⛨</span>Proxy Creator</button><button data-page="logs"><span aria-hidden="true">☰</span>Logs</button><button data-page="settings"><span aria-hidden="true">⚙</span>Settings</button></nav>
+<nav><b><i>⚡</i><em>1TB-VP</em></b>
+<button data-page="dash" title="Dashboard"><span aria-hidden="true">◧</span><em>Dashboard</em></button><button data-page="bots" title="Bots"><span aria-hidden="true">⬢</span><em>Bots</em></button><button data-page="channels" title="Channels"><span aria-hidden="true">➤</span><em>Channels</em></button><button data-page="proxy" title="Proxy Creator"><span aria-hidden="true">⛨</span><em>Proxy Creator</em></button><button data-page="logs" title="Logs"><span aria-hidden="true">☰</span><em>Logs</em></button><button data-page="settings" title="Settings"><span aria-hidden="true">⚙</span><em>Settings</em></button><button id="fold" aria-label="Shrink or widen the menu"><span aria-hidden="true">«</span><em>Minimize</em></button></nav>
+<button id="swatch" title="Change theme" aria-label="Change theme"></button>
 <main>
-<div data-view="dash"><h1>Dashboard</h1>
+<div data-view="dash">
+<div class="hero"><div><small id="today"></small><h1 id="hello">Dashboard</h1><span class="dim">Here is how your server and bots are doing.</span></div><div class="chips" id="chips"></div></div>
 <div class="gauges" id="gauges"></div>
-<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div>
-<div class="card"><h3>Theme</h3><p><button class="go" id="next-theme">🎨 Change theme</button></p><div class="row"><button data-theme-set="aurora">Aurora</button><button data-theme-set="green">Emerald</button><button data-theme-set="blue">White and blue</button><button data-theme-set="ocean">Ocean</button><button data-theme-set="sunset">Sunset</button><button data-theme-set="crimson">Crimson</button><button data-theme-set="gold">Black and gold</button><button data-theme-set="mono">Monochrome</button><button data-theme-set="candy">Candy (light)</button><button data-theme-set="rgb">RGB</button></div></div>
-<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" onclick="power('stop',this)">Stop</button></div></div>
-<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div></div>
+<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--a);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--a);stop-opacity:0"/></linearGradient></defs><path class="grid" d="M0 25H59M0 50H59M0 75H59"/><polygon id="area" fill="url(#fade)"/><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div>
+<div class="duo">
+<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" class="danger" onclick="power('stop',this)">Stop</button></div></div>
+<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div>
+</div></div>
 
 <div data-view="bots" hidden><h1>Bots</h1>
 <div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
@@ -117,7 +135,26 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;f
 <div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
 
 <div data-view="settings" hidden><h1>Settings</h1>
-<div class="card"><h3>Login and port</h3><p class="dim">On your server, run <code>python app.py setup</code>, then restart the panel.</p></div></div>
+<div class="tabs"><button data-set="account">Auth Manager</button><button data-set="secure">2-Step Verification</button><button data-set="bot">Telegram Admin-Bot</button><button data-set="net">Port and Domain</button><button data-set="update">Updates</button></div>
+
+<div data-sec="account"><div class="card"><h3>Username and password</h3><label class="field">Username<input id="s-user" autocomplete="username"></label><label class="field">New password (leave empty to keep it)<input id="s-new" type="password" autocomplete="new-password"></label><label class="field">Current password<input id="s-current" type="password" autocomplete="current-password"></label><button class="go" onclick="authDo('account')">Save</button></div>
+<div class="card"><h3>Sessions</h3><p class="dim">After 5 wrong passwords, that address waits 15 minutes. “Log out everywhere else” needs your current password above.</p><div class="row"><button onclick="authDo('logout')">Log out</button><button onclick="authDo('logout-all')">Log out everywhere else</button></div></div></div>
+
+<div data-sec="secure" hidden><div class="card"><h3 id="f-state">2-step verification</h3><p class="dim">After your password, the panel sends a code that you must type. It protects your login. It does not encrypt the tokens stored on your server.</p>
+<label class="field">Send codes by<select id="f-method" onchange="$('f-mail').hidden=this.value!=='email'"><option value="telegram">Telegram (through the Admin-Bot)</option><option value="email">Email</option></select></label>
+<div id="f-mail" hidden><label class="field">Mail server<input id="f-host" placeholder="smtp.gmail.com"></label><label class="field">Port<input id="f-port" type="number" value="465"></label><label class="field">Sending address<input id="f-user" type="email"></label><label class="field">App password (not your normal password)<input id="f-password" type="password" autocomplete="off"></label><label class="field">Send codes to<input id="f-to" type="email"></label></div>
+<label class="field">Current password<input id="f-current" type="password" autocomplete="current-password"></label><div class="row"><button class="go" onclick="authDo('send')">Send test code</button><button onclick="authDo('off')">Turn off</button></div>
+<div id="f-confirm" hidden style="margin-top:1rem"><label class="field">Code you received<input id="f-code" inputmode="numeric" maxlength="6"></label><button class="go" onclick="authDo('confirm')">Turn on</button></div>
+<p class="dim">Locked out? Run <code>python app.py 2fa-off</code> on your server.</p></div></div>
+
+<div data-sec="bot" hidden></div>
+
+<div data-sec="net" hidden><div class="card"><h3>Panel port</h3><p class="dim">Open the new port in your firewall or host first, or you will lose access. The panel restarts on it.</p><label class="field">Port<input id="n-port" type="number" min="1" max="65535"></label><label class="field">Current password<input id="n-current" type="password" autocomplete="current-password"></label><button id="n-save" onclick="savePort()">Change port</button></div>
+<div class="card"><h3>Custom domain on Cloudflare</h3><label class="field">Domain<input id="n-domain" placeholder="panel.example.com" autocapitalize="none"></label><button class="go" onclick="saveDomain()">Save and check</button><p id="n-result"></p>
+<h3>Connect it in Cloudflare</h3><p class="dim"><b>Server with a public IP:</b> add an A record for your domain with that IP and the orange cloud on. Set SSL/TLS to Flexible, and use a panel port Cloudflare forwards over HTTPS: 2053, 2083, 2087, 2096 or 8443. Then open https://your-domain:port. Flexible leaves the link between Cloudflare and your server unencrypted.</p><p class="dim"><b>No public IP:</b> a Cloudflare Tunnel can do it, pointed at http://localhost:<span id="n-local"></span>. You set it up on the server yourself. Check that your host allows tunnels first.</p></div></div>
+
+<div data-sec="update" hidden><div class="card"><h3 id="u-now">Version</h3><p class="dim">Updating downloads from your GitHub repository and restarts the panel. Your bots and settings stay.</p><button class="go" onclick="updateTo('latest',this)">Update to latest</button></div>
+<div class="card"><h3>Releases</h3><div id="u-list" class="dim">Loading…</div></div></div></div>
 </main>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -129,18 +166,20 @@ function pick(attr,view,name){
   all(`[data-${attr}]`).forEach(b=>b.classList.toggle('on',b.dataset[attr]===name));
   all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
 }
-all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs();if(b.dataset.page==='proxy')loadProxy()});
+all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs();if(b.dataset.page==='proxy')loadProxy();if(b.dataset.page==='settings')loadSettings();if(b.dataset.page==='dash')overview()});
 all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
+const THEMES={aurora:'Aurora',green:'Emerald',blue:'White and blue',ocean:'Ocean',sunset:'Sunset',crimson:'Crimson',gold:'Black and gold',mono:'Monochrome',candy:'Candy',rgb:'RGB'};
 function theme(n){
   document.documentElement.dataset.theme=n;
   try{localStorage.theme=n}catch{}
-  all('[data-theme-set]').forEach(b=>b.classList.toggle('on',b.dataset.themeSet===n));
 }
-all('[data-theme-set]').forEach(b=>b.onclick=()=>theme(b.dataset.themeSet));
-$('next-theme').onclick=()=>{
-  const names=[...all('[data-theme-set]')].map(b=>b.dataset.themeSet);
-  theme(names[(names.indexOf(document.documentElement.dataset.theme)+1)%names.length]);
+$('swatch').onclick=()=>{
+  const names=Object.keys(THEMES),next=names[(names.indexOf(document.documentElement.dataset.theme)+1)%names.length];
+  theme(next);toast(THEMES[next]);
 };
+function fold(mini){document.body.classList.toggle('mini',mini);try{localStorage.nav=mini?'mini':''}catch{}}
+$('fold').onclick=()=>fold(!document.body.classList.contains('mini'));
+try{fold(localStorage.nav==='mini')}catch{}
 async function api(url,body){
   const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===401){location='/login';return}
@@ -155,7 +194,8 @@ async function stats(){
   const data=[[s.cpu,'Processor load'],...[s.ram,s.disk].map(([u,t])=>[u/t*100,`${gb(u)} of ${gb(t)}`])];
   [...$('gauges').children].forEach((c,i)=>{c.querySelector('.ring').style.setProperty('--p',data[i][0]);c.querySelector('span').textContent=Math.round(data[i][0])+'%';c.querySelector('small').textContent=data[i][1]});
   history_=[...history_,s.cpu].slice(-60);
-  $('line').setAttribute('points',history_.map((v,i)=>`${i},${100-v}`).join(' '));
+  const points=history_.map((v,i)=>`${i},${100-v}`).join(' ');
+  $('line').setAttribute('points',points);$('area').setAttribute('points',`0,100 ${points} ${history_.length-1},100`);
   $('info').textContent=`Panel uses ${(s.panel_ram/1048576).toFixed(0)} MB RAM and ${s.panel_cpu.toFixed(1)}% CPU. Server up ${(s.uptime/3600).toFixed(1)} hours.`;
 }
 async function refresh(){
@@ -323,10 +363,70 @@ function copyLink(){
   navigator.clipboard?.writeText($('p-link').textContent).then(()=>toast('Copied'),()=>toast('Select the link and copy it'));
   if(!navigator.clipboard){getSelection().selectAllChildren($('p-link'));toast('Select the link and copy it')}
 }
+const post_=async body=>api('/api/auth',body);
+async function authDo(kind){
+  const body={kind};
+  if(kind==='account')Object.assign(body,{user:$('s-user').value,new:$('s-new').value,current:$('s-current').value});
+  if(kind==='logout-all')body.current=$('s-current').value;
+  if(kind==='off')body.current=$('f-current').value;
+  if(kind==='send'){body.method=$('f-method').value;body.current=$('f-current').value;['host','port','user','password','to'].forEach(k=>body[k]=$('f-'+k).value);toast('Sending…')}
+  if(kind==='confirm')body.code=$('f-code').value;
+  if(!await post_(body))return;
+  if(kind==='logout'){location='/login';return}
+  if(kind==='send'){$('f-confirm').hidden=false;toast('Code sent');return}
+  ['s-new','s-current','f-current','f-code','f-password'].forEach(id=>$(id).value='');$('f-confirm').hidden=true;
+  toast('Saved');loadSettings();
+}
+async function loadSettings(){
+  const a=await api('/api/auth');
+  if(a){$('s-user').value=a.user;$('f-state').textContent='2-step verification: '+(a.twofa?'on ('+a.twofa+')':'off')}
+  const n=await api('/api/network');
+  if(n){$('n-port').value=n.port;$('n-domain').value=n.domain;$('n-local').textContent=n.port}
+  const u=await api('/api/update');if(!u)return;
+  $('u-now').textContent='Installed version: '+u.version;
+  if(!u.releases){$('u-list').textContent='Could not reach GitHub. Try again later.';return}
+  $('u-list').replaceChildren(...u.releases.map(r=>{
+    const row=el('div','','item row'),zip=el('a','Download');zip.href=r.zip;
+    const notes=el('a','Notes');notes.href=r.page;notes.target='_blank';notes.rel='noopener';
+    row.append(el('b',r.tag),el('span',r.date,'dim'),zip,notes);
+    if(r.tag==='v'+u.version)row.append(el('span','Installed','dim'));
+    else if(r.installable){const b=el('button','Install','mini');b.onclick=()=>updateTo(r.tag,b);row.append(b)}
+    return row}));
+  if(!u.releases.length)$('u-list').textContent='No releases yet.';
+}
+async function updateTo(tag,button){
+  const label=button.textContent;
+  if(!label.startsWith('Confirm')){button.dataset.label=label;button.textContent='Confirm '+label.toLowerCase();return}
+  button.textContent=button.dataset.label;button.disabled=true;toast('Updating… this can take a minute');
+  const d=await api('/api/update',{tag});button.disabled=false;if(!d)return;
+  if(!d.changed){toast('You already have it');return}
+  toast('Updated. Restarting…');setTimeout(()=>location.reload(),8000);
+}
+async function savePort(){
+  const b=$('n-save'),port=$('n-port').value;
+  if(b.textContent==='Change port'){b.textContent='Confirm: restart on '+port;return}
+  b.textContent='Change port';
+  if(await api('/api/network',{kind:'port',port,current:$('n-current').value})){$('n-current').value='';toast('Restarting on port '+port+'. Open the panel there.')}
+}
+async function saveDomain(){
+  $('n-result').textContent='Checking…';
+  const d=await api('/api/network',{kind:'domain',domain:$('n-domain').value});
+  $('n-result').textContent=d?d.result:'';
+}
+async function overview(){
+  const [b,e,p,a,u]=await Promise.all(['/api/bots','/api/extra','/api/proxy','/api/auth','/api/update?local=1'].map(url=>api(url)));
+  if(!b||!e||!p||!a||!u)return;
+  const hour=new Date().getHours();
+  $('hello').textContent=`Good ${hour<12?'morning':hour<18?'afternoon':'evening'}, ${a.user}`;
+  $('today').textContent=`${new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})} · version ${u.version}`;
+  $('chips').replaceChildren(...[['Bots',b.length],['Channels',b.reduce((n,x)=>n+Object.keys(x.channels).length,0)],['Scheduled',e.schedule.length],['Proxy',p.running?'On':'Off'],['2-step',a.twofa?'On':'Off']].map(([k,v])=>{const c=el('div','','chip');c.append(el('b',v),el('small',k));return c}));
+}
+all('[data-set]').forEach(b=>b.onclick=()=>pick('set','sec',b.dataset.set));
+pick('set','sec','account');
 async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
 setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);
 theme(saved||'aurora');pick('page','view','dash');pick('tab','panel','stats');draw();
-stats();setInterval(stats,3000);refresh();
+stats();setInterval(stats,3000);refresh();overview();
 </script>
 
 <script src="/extras.js"></script>

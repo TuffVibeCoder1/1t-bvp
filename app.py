@@ -52,7 +52,7 @@ def setup():
     port = int(input("Port [8080]: ") or 8080)
     if not user or len(password) < 8 or not 1 <= port <= 65535:
         sys.exit("Not saved: check the username, password length and port.")
-    save(CONFIG, {"user": user, "password": generate_password_hash(password),
+    save(CONFIG, {**old, "user": user, "password": generate_password_hash(password),
                   "port": port, "secret": old.get("secret") or secrets.token_hex(32)})
     print("Saved. Restart the panel if you changed the port.")
 
@@ -284,12 +284,12 @@ app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_HTTPONLY=True
 
 
 def logged_in():
-    return session.get("v") == load(CONFIG, {}).get("password")[-24:]
+    return session.get("v") == account.stamp(load(CONFIG, {}))
 
 
 @app.before_request
 def guard():
-    if request.path == "/login":
+    if request.path in ("/login", "/login/code", "/api/ping"):
         return
     if not logged_in():
         return redirect("/login") if request.path == "/" else (jsonify(error="Log in again"), 401)
@@ -309,13 +309,18 @@ h1{margin:0 0 .6rem;text-align:center;letter-spacing:-.03em}input,button{font:in
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    error = ""
     if request.method == "POST":
-        c = load(CONFIG, {})
-        if request.form.get("user", "").strip().casefold() == c["user"].casefold() and check_password_hash(c["password"], request.form.get("password", "")):
-            session["v"] = c["password"][-24:]
-            return redirect("/")
-        time.sleep(2)
-    error = "<p>Wrong username or password.</p>" if request.method == "POST" else ""
+        c, ip = load(CONFIG, {}), request.remote_addr
+        if account.locked(ip):
+            error = "<p>Too many wrong passwords. Wait 15 minutes.</p>"
+        elif request.form.get("user", "").strip().casefold() == c["user"].casefold() and check_password_hash(c["password"], request.form.get("password", "")):
+            account.failures.pop(ip, None)
+            return account.finish_login(c)
+        else:
+            account.failed(ip)
+            time.sleep(2)
+            error = "<p>Wrong username or password.</p>"
     return LOGIN.replace("{error}", error)
 
 
@@ -524,10 +529,19 @@ import extras
 extras.init(sys.modules[__name__])
 import ops
 ops.init(sys.modules[__name__])
+import account, updates
+account.init(sys.modules[__name__])
+updates.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
         setup()
+    elif "2fa-off" in sys.argv:
+        cfg = load(CONFIG, {})
+        cfg.pop("twofa", None)
+        cfg.pop("smtp", None)
+        save(CONFIG, cfg)
+        print("2-step verification is off.")
     else:
         if not CONFIG.exists():
             sys.exit("Run first: python app.py setup")
