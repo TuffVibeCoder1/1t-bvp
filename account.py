@@ -92,6 +92,7 @@ def finish_login(c):
     """Called after a correct password."""
     if not c.get("twofa"):
         session.clear()
+        session.permanent = True  # stay logged in after the browser or Telegram is closed
         session["v"] = stamp(c)
         return redirect("/")
     now = time.time()
@@ -122,6 +123,7 @@ def code_page():
         if check(entry, request.form.get("code", "")) and entry["stamp"] == stamp(config()):
             pending.pop(session["pending"])
             session.clear()
+            session.permanent = True  # stay logged in after the browser or Telegram is closed
             session["v"] = entry["stamp"]
             return redirect("/")
         time.sleep(1)
@@ -190,6 +192,7 @@ def auth():
     except (RuntimeError, ValueError) as e:
         return jsonify(error=str(e)), 400
     core.save(core.CONFIG, c)
+    session.permanent = True  # stay logged in after the browser or Telegram is closed
     session["v"] = stamp(c)  # this browser stays logged in
     core.log.info("Account: %s", kind)
     return jsonify(ok=True)
