@@ -5,7 +5,7 @@ view.innerHTML=`<h1>Bot Builder</h1>
 <p class="dim">Do not turn this on for a bot that already runs somewhere else.</p><div class="row"><button class="go" id="b-save">Save</button><button id="b-example">Load an example</button></div></div>
 <div class="tabs" id="b-tabs"></div>
 <div id="b-body"></div>`;
-let cfg=null,users=[],total=0,tab='menu',picked=null,open_=null,dirty=false;
+let cfg=null,users=[],total=0,tab='chat',picked=null,dirty=false;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const touch=()=>{dirty=true;$('b-save').textContent='Save changes'};
 const node=(tag,text,cls,props)=>Object.assign(el(tag,text,cls),props||{});
@@ -16,35 +16,105 @@ const button=(text,fn,cls)=>node('button',text,cls,{type:'button',onclick:fn});
 const box=(...kids)=>{const c=el('div','','card');c.append(...kids);return c};
 const messages=(first='Choose a message')=>[['',first],...Object.entries(cfg.actions).map(([k,a])=>[k,a.name])];
 
-// a keyboard laid out like in Telegram: tap a button to edit or move it
-function board(rows,links){
-  const wrap=el('div'),pad=el('div','','pad');
-  const change=()=>{for(let i=rows.length-1;i>=0;i--)if(!rows[i].length)rows.splice(i,1);touch();draw()};
-  rows.forEach((row,r)=>{
+// the editor looks like the chat: what you see there is what people get
+let here=null,pressed='/start',history=[],extraOpen=false,botName='';
+const newMessage=(name,text)=>{const k=uid();cfg.actions[k]={name,text,buttons:[],wait:0};return k};
+const everyButton=()=>[...cfg.menu.flat(),...Object.values(cfg.actions).flatMap(a=>a.buttons.flat())];
+function newName(){let n=1;const used=everyButton().map(b=>b.text);while(used.includes('Button '+n))n++;return 'Button '+n}
+function goTo(key,said){if(here&&here!==key)history.push([here,pressed]);here=key;pressed=said;draw()}
+function prepare(){
+  if(!cfg.actions[cfg.start])cfg.start=Object.keys(cfg.actions)[0]||newMessage('Welcome','Hello {name} 👋\nPick a button below.');
+  if(!cfg.actions[here]){here=cfg.start;pressed='/start';history=[]}
+}
+const icon=(text,fn,label)=>node('button',text,'tg-icon',{type:'button',onclick:fn,ariaLabel:label,title:label});
+
+function keys(rows,inline){
+  const pad=el('div','',inline?'tg-inline':'tg-keys');
+  const add=row=>{
+    const name=newName(),b={text:name,go:newMessage(name,'Write the reply for this button')};
+    row.push(b);if(!rows.includes(row))rows.push(row);picked=b;touch();
+    if(inline)draw();else goTo(b.go,name);
+  };
+  rows.forEach(row=>{
     const line=el('div','','kline');
-    row.forEach((b,i)=>line.append(button(b.text||'…',()=>{picked=b;draw()},picked===b?'key on':'key')));
-    if(row.length<8)line.append(button('+',()=>{row.push(picked={text:'New button'});change()},'add'));
+    row.forEach(b=>line.append(node('button',(b.text||'…')+(b.url?' ↗':''),picked===b?'key on':'key',{type:'button',dir:'auto',onclick:()=>{
+      picked=b;if(!inline&&cfg.actions[b.go])goTo(b.go,b.text);else draw()}})));
+    if(row.length<(inline?4:3))line.append(button('+',()=>add(row),'plus'));
     pad.append(line);
+    if(row.includes(picked))pad.append(sheet(rows,inline));
   });
-  pad.append(button('+ New row',()=>{rows.push([picked={text:'New button'}]);change()},'add wide_'));
-  wrap.append(pad);
-  const r=rows.findIndex(row=>row.includes(picked));
-  if(r<0)return wrap;
-  const i=rows[r].indexOf(picked),tools=el('div','','row');
-  const move=(row,at)=>{rows[r].splice(i,1);row.splice(at,0,picked);change()};
-  const side=step=>{const j=i+step;if(j>=0&&j<rows[r].length)move(rows[r],j)};
+  pad.append(button(inline?'+ Button under this message':'+ Menu button',()=>add([]),'plus'));
+  return pad;
+}
+
+// the settings of the tapped button, right under its row
+function sheet(rows,inline){
+  const box_=el('div','','sheet'),b=picked,r=rows.findIndex(x=>x.includes(b)),i=rows[r].indexOf(b);
+  const change=()=>{for(let n=rows.length-1;n>=0;n--)if(!rows[n].length)rows.splice(n,1);touch();draw()};
+  const side=step=>{const j=i+step;if(j>=0&&j<rows[r].length){rows[r].splice(i,1);rows[r].splice(j,0,b);change()}};
   const vertical=step=>{
     let to=rows[r+step];
     if(!to){if(rows[r].length<2)return;to=[];step<0?rows.unshift(to):rows.push(to)}
-    rows.find(x=>x.includes(picked)).splice(i,1);to.splice(Math.min(i,to.length),0,picked);change();
+    rows.find(x=>x.includes(b)).splice(i,1);to.splice(Math.min(i,to.length),0,b);change();
   };
+  const name=input(b.text,v=>{
+    const target=cfg.actions[b.go];if(target&&target.name===b.text&&v)target.name=v;
+    if(pressed===b.text)pressed=v;
+    b.text=v;const on=$('b-body').querySelector('.key.on');if(on)on.textContent=v||'…';
+  },{dir:'auto'});
+  const kind=b.url!==undefined?'url':b.go;
+  const what=select([...messages(),['+','➕ A new message'],...(inline?[['url','🔗 Open a link']]:[])],kind,v=>{
+    delete b.url;delete b.go;
+    if(v==='url')b.url='https://';else b.go=v==='+'?newMessage(b.text,'Write the reply for this button'):v;
+    if(!inline&&b.go)goTo(b.go,b.text);else draw();
+  });
+  box_.append(field('Button name',name),field('It sends',what));
+  if(b.url!==undefined)box_.append(field('Link',input(b.url,v=>b.url=v,{placeholder:'https://'})));
+  const tools=el('div','','row');
   tools.append(button('←',()=>side(-1)),button('→',()=>side(1)),button('↑',()=>vertical(-1)),button('↓',()=>vertical(1)),
-    button('Remove',()=>{rows[r].splice(i,1);picked=null;change()},'danger'));
-  const name=input(picked.text,v=>{picked.text=v;pad.querySelector('.key.on').textContent=v||'…'});
-  wrap.append(field('Button name',name),field('When tapped, send',select(messages(),picked.go,v=>{picked.go=v;delete picked.url})));
-  if(links)wrap.append(field('Or open this link',input(picked.url,v=>picked.url=v,{placeholder:'https://'})));
-  wrap.append(tools);
-  return wrap;
+    button('Delete',()=>{rows[r].splice(i,1);picked=null;change()},'danger'),button('Done',()=>{picked=null;draw()},'go'));
+  if(inline&&cfg.actions[b.go])box_.append(button('Edit its reply ➜',()=>{picked=null;goTo(b.go,b.text)}));
+  box_.append(tools);
+  return box_;
+}
+
+function chat(){
+  const a=cfg.actions[here],phone=el('div','','phone');
+  const head=el('div','','tg-head'),who=el('div');
+  who.append(el('b',botName),el('small',here===cfg.start?'This is what /start sends':a.name));
+  head.append(icon('←',()=>{const last=history.pop();picked=null;if(last){[here,pressed]=last}else{here=cfg.start;pressed='/start'}draw()},'Back'),
+    el('i',botName.replace('@','').slice(0,1).toUpperCase()),who,
+    icon('⌂',()=>{history=[];here=cfg.start;pressed='/start';picked=null;draw()},'Go to /start'));
+  const talk=el('div','','tg-chat');
+  const bubble=el('div','','tg-bot');
+  const text=node('textarea','','',{value:a.text,dir:'auto',rows:2,ariaLabel:'Message text',placeholder:'Write the message'});
+  const grow=()=>{text.style.height='auto';text.style.height=text.scrollHeight+'px'};
+  text.oninput=()=>{a.text=text.value;touch();grow()};
+  bubble.append(text);
+  const wrap=(before,after)=>{const [s,e]=[text.selectionStart,text.selectionEnd];text.setRangeText(before+text.value.slice(s,e)+after,s,e,'end');text.oninput();text.focus()};
+  const tools=el('div','','tg-tools');
+  [['B','b'],['I','i'],['U','u']].forEach(([label,tag])=>tools.append(button(label,()=>wrap(`<${tag}>`,`</${tag}>`))));
+  ['name',...cfg.values.map(v=>v.name)].forEach(v=>tools.append(button('+'+v,()=>wrap(`{${v}}`,''))));
+  talk.append(el('div',pressed,'tg-me'),bubble,keys(a.buttons,true),tools);
+  requestAnimationFrame(grow);
+
+  const c=a.change||(a.change={value:'',op:'+',num:1}),more=el('details','','tg-more'),math=el('div','','row');
+  more.open=extraOpen;more.ontoggle=()=>extraOpen=more.open;
+  math.append(select([['','No math'],...cfg.values.map(v=>[v.name,v.name])],c.value,v=>c.value=v),
+    select([['+','+ add'],['-','− take'],['*','× multiply'],['/','÷ divide'],['=','= set to']],c.op,v=>c.op=v),input(c.num,v=>c.num=v,{type:'number',step:'any'}));
+  more.append(el('summary','⚙️ Math and timer for this message'),math,
+    el('p',cfg.values.length?'“Take” stops with a warning when the person does not have enough.':'Add coins or points under Values first.','dim'),
+    field('Hours before the same person can use it again (0 = no limit)',input(a.wait,v=>a.wait=v,{type:'number',min:0,step:'any'})));
+  if(here!==cfg.start)more.append(button('Delete this message',()=>{
+    delete cfg.actions[here];
+    const keep=rows=>rows.map(r=>r.filter(b=>b.go!==here)).filter(r=>r.length);
+    cfg.menu=keep(cfg.menu);Object.values(cfg.actions).forEach(x=>x.buttons=keep(x.buttons));
+    cfg.commands=cfg.commands.filter(x=>x.go!==here);here=null;picked=null;touch();draw()},'danger'));
+  talk.append(more);
+
+  const bar=el('div','','tg-bar');bar.append(el('span','☺'),el('em','Message'),el('span','📎'),el('span','🎤'));
+  phone.append(head,talk,bar,keys(cfg.menu,false));
+  return phone;
 }
 
 function draw(){
@@ -52,30 +122,11 @@ function draw(){
   all('#b-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.b===tab));
   if(!cfg){body.append(box(el('p','Add a bot on the Bots page first.','dim')));return}
   $('b-on').checked=cfg.on;
-  if(tab==='menu'){
-    body.append(box(el('h3','Chat menu'),el('p','These buttons sit under the message box. Tap one to change what it does or move it.','dim'),
-      field('/start sends',select(messages(),cfg.start,v=>cfg.start=v)),board(cfg.menu,false)));
-  }else if(tab==='messages'){
-    const list=box(el('h3','Messages'),el('p','Write {name}, {id} or a value like {coins} to show it. <b>bold</b>, <i>italic</i> and <u>underline</u> work.','dim'));
-    Object.entries(cfg.actions).forEach(([k,a])=>list.append(button(a.name||'Unnamed',()=>{open_=k;picked=null;draw()},open_===k?'mini go':'mini')));
-    list.append(button('+ New message',()=>{open_=uid();cfg.actions[open_]={name:'New message',text:'Hello {name}',buttons:[],wait:0};touch();draw()},'mini'));
-    body.append(list);
-    const a=cfg.actions[open_];if(!a)return;
-    const text=node('textarea','','',{value:a.text,oninput:e=>{a.text=e.target.value;touch()}});
-    const c=a.change||(a.change={value:'',op:'+',num:1});
-    const math=el('div','','row');
-    math.append(select([['','Change nothing'],...cfg.values.map(v=>[v.name,v.name])],c.value,v=>c.value=v),
-      select([['+','+ add'],['-','− take'],['*','× multiply'],['/','÷ divide'],['=','= set to']],c.op,v=>c.op=v),input(c.num,v=>c.num=v,{type:'number',step:'any'}));
-    body.append(box(field('Name (only you see it)',input(a.name,v=>a.name=v)),field('Text',text),
-      el('h3','Math'),math,el('p','“Take” stops with a warning when the person does not have enough.','dim'),
-      field('Hours before the same person can use it again (0 = no limit)',input(a.wait,v=>a.wait=v,{type:'number',min:0,step:'any'})),
-      el('h3','Buttons under this message'),board(a.buttons,true),
-      button('Delete this message',()=>{
-        delete cfg.actions[open_];
-        const keep=rows=>rows.map(r=>r.filter(b=>b.go!==open_)).filter(r=>r.length);
-        cfg.menu=keep(cfg.menu);Object.values(cfg.actions).forEach(x=>x.buttons=keep(x.buttons));
-        cfg.commands=cfg.commands.filter(x=>x.go!==open_);if(cfg.start===open_)cfg.start='';
-        open_=picked=null;touch();draw()},'danger')));
+  if(tab==='chat'){
+    prepare();
+    const jump=select(Object.entries(cfg.actions).map(([k,a])=>[k,k===cfg.start?'/start':a.name]),here,()=>{});
+    jump.onchange=()=>{picked=null;goTo(jump.value,cfg.actions[jump.value].name)};
+    body.append(field('Message you are editing',jump),chat());
   }else if(tab==='commands'){
     const c=box(el('h3','Commands'),el('p','/start is always there.','dim'));
     cfg.commands.forEach((x,i)=>{const row=el('div','','item row');
@@ -113,9 +164,10 @@ function draw(){
 }
 const fetchBot=()=>api('/api/builder?bot='+encodeURIComponent($('b-bot').value));
 async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total}}
-async function load(){
-  cfg=null;picked=open_=null;dirty=false;$('b-save').textContent='Save';
-  if($('b-bot').value){const d=await fetchBot();if(d){cfg=d.config;users=d.users;total=d.total}}
+async function load(keep){
+  if(!keep){here=null;history=[];pressed='/start'}
+  cfg=null;picked=null;dirty=false;$('b-save').textContent='Save';
+  if($('b-bot').value){const d=await fetchBot();if(d){cfg=d.config;users=d.users;total=d.total;botName=$('b-bot').selectedOptions[0].text}}
   draw();
 }
 async function show(){
@@ -125,13 +177,13 @@ async function show(){
   if(list.some(b=>b.id===old))$('b-bot').value=old;
   if(!dirty||$('b-bot').value!==old)load();
 }
-[['menu','Chat menu'],['messages','Messages'],['commands','Commands'],['values','Values'],['people','People']].forEach(([k,t])=>{
+[['chat','Chat'],['commands','Commands'],['values','Values'],['people','People']].forEach(([k,t])=>{
   const b=button(t,async()=>{tab=k;picked=null;if(k==='people'&&cfg)await fetchUsers();draw()});b.dataset.b=k;$('b-tabs').append(b)});
-$('b-bot').onchange=load;
+$('b-bot').onchange=()=>load();
 $('b-on').onchange=()=>{if(cfg){cfg.on=$('b-on').checked;touch()}};
 $('b-save').onclick=async()=>{
   if(!cfg)return;
-  if(await api('/api/builder',{bot:$('b-bot').value,config:cfg})){toast('Saved. Send /start to your bot.');const keep=open_;await load();open_=keep;draw()}
+  if(await api('/api/builder',{bot:$('b-bot').value,config:cfg})){toast(cfg.on?'Saved. Send /start to your bot.':'Saved. Tick “Reply to people” to make it live.');await load(true)}
 };
 $('b-example').onclick=()=>{
   if(!cfg)return;
@@ -147,7 +199,7 @@ $('b-example').onclick=()=>{
       box:msg('Lucky box','🎉 You opened a box. Coins left: {coins}',{change:{value:'coins',op:'-',num:10}})},
     menu:[[{text:'🎁 Daily bonus',go:'bonus'}],[{text:'👤 My account',go:'me'},{text:'🛒 Shop',go:'shop'}]],
     commands:[{command:'account',desc:'My account',go:'me'}]};
-  picked=open_=null;touch();draw();toast('Example loaded. Press Save.');
+  picked=here=null;history=[];touch();draw();toast('Example loaded. Press Save.');
 };
 document.querySelector('[data-page=builder]').addEventListener('click',show);
 })();
