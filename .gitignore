@@ -10,3 +10,4 @@ uploads/
 bin/
 proxy.json
 proxy.log
+builder.json

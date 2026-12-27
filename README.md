@@ -96,6 +96,17 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 
 Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu` for the buttons. Add your HTTPS panel address there to open the panel as a Telegram app.
 
+## 🧩 Bot Builder
+
+Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
+
+- **Chat menu:** the buttons under the message box. Add, rename and move them.
+- **Messages:** text, buttons under it, math on a value (add, take, multiply, divide, set) and a waiting time.
+- **Values:** your own currencies, such as coins or points. Each person has their own amount.
+- **People:** everyone who messaged the bot, with their values. Telegram does not let a bot list earlier users, so the list starts from when the panel is running.
+
+Tap **Load an example** to try it, tick **Reply to people with this setup**, then press **Save**.
+
 ## ⬆️ Updates and releases
 
 **Settings → Updates** updates to the latest version, or installs a release from 3.0.0 on. Older releases can be downloaded as a zip. To publish a new release, change the number in `VERSION` and merge to `main`.
