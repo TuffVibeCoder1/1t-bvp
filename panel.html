@@ -39,8 +39,6 @@ nav button.on{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(-
 .row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .row input{flex:1;min-width:11rem}
 h1{margin:0 0 1.4rem;font-size:1.75rem;letter-spacing:-.03em}h3{margin:0 0 .9rem;font-size:.98rem;letter-spacing:-.01em}
-.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem}
-.gauges .card{text-align:center;margin:0}
 .ring{width:8.5rem;aspect-ratio:1;border-radius:50%;margin:0 auto .9rem;display:grid;place-items:center;background:conic-gradient(var(--a) calc(var(--p,0)*1%),var(--soft) 0);position:relative}
 .ring::before{content:"";position:absolute;inset:.6rem;border-radius:50%;background:var(--card)}
 .ring span{position:relative;font-size:1.7rem;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -72,30 +70,74 @@ em{font-style:normal}
 #swatch{position:fixed;top:.9rem;right:.9rem;width:2.1rem;height:2.1rem;padding:0;border-radius:.6rem;border:2px solid var(--card);background:linear-gradient(135deg,var(--a) 50%,var(--a2) 50%);box-shadow:0 6px 18px -6px var(--a);z-index:8}
 #swatch:hover{transform:rotate(8deg) scale(1.08)}
 nav{transition:width .2s}
-@media(min-width:48.01rem){body.mini nav{width:4.6rem;padding-inline:.6rem}body.mini nav em{display:none}body.mini nav button{justify-content:center;padding-inline:0}body.mini nav b{justify-content:center;margin-inline:0}}
-#fold{margin-top:auto}body.mini #fold span{transform:rotate(180deg)}
 .hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:1rem;padding:1.6rem;margin-bottom:1rem;border-radius:1.3rem;border:1px solid var(--line);background:linear-gradient(120deg,color-mix(in srgb,var(--a) 22%,var(--card)),var(--card) 55%,color-mix(in srgb,var(--a2) 16%,var(--card)))}
 .hero h1{margin:.1rem 0;font-size:2rem}.chips{display:flex;flex-wrap:wrap;gap:.5rem}
 .chip{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.5rem .9rem;min-width:5.5rem}.chip b{display:block;font-size:1.2rem;letter-spacing:-.02em}
-.gauges .card{transition:transform .2s,border-color .2s}.gauges .card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--a) 50%,transparent)}
 .grid{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem}
 .danger:hover{border-color:#f43f5e;color:#f43f5e}
 a{color:var(--a)}
-@media(max-width:48rem){#fold{display:none}body.mini nav{width:auto}.hero h1{font-size:1.5rem}}
+@media(max-width:48rem){.hero h1{font-size:1.5rem}}
+svg.i{width:1.25rem;height:1.25rem;flex:none;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body{display:block}
+nav{position:fixed;inset:0 auto 0 0;width:4.2rem;height:100dvh;flex-direction:column;justify-content:flex-start;gap:.3rem;padding:.8rem .55rem;overflow-y:auto;border:0;border-right:1px solid var(--line);background:var(--card);z-index:10;transition:width .2s}
+nav button,nav button.on{flex:none;flex-direction:row;align-items:center;justify-content:center;gap:.8rem;min-height:2.8rem;padding:.55rem;font-size:14px;white-space:nowrap}
+nav button.on{box-shadow:inset 3px 0 0 var(--a)}
+nav em{display:none}nav.open{width:16rem;box-shadow:30px 0 60px -30px #000c}nav.open em{display:inline}nav.open button{justify-content:flex-start;padding-inline:.85rem}
+nav em b{display:inline;margin:0;font-size:1.1rem}nav #burger{color:var(--ink);margin-bottom:.8rem}
+.chev{margin-left:auto}#more[aria-expanded=true] .chev{transform:rotate(180deg)}
+#subs{display:flex;flex-direction:column;gap:.2rem;padding:.3rem;border-radius:.8rem;background:var(--soft)}#subs[hidden]{display:none}
+nav:not(.open) #subs{padding:.2rem 0}
+#shade{position:fixed;inset:0;background:#0008;backdrop-filter:blur(2px);z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}#shade.on{opacity:1;pointer-events:auto}
+main{margin:0 auto;padding:1.2rem 1rem 2rem 5.2rem;max-width:72rem}
+#swatch{top:1.2rem}
+.topbar{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;padding-right:3rem}
+.pill{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--line);background:var(--card);border-radius:2rem;padding:.35rem .9rem;font-size:13px}
+.pill i{width:.55rem;height:.55rem;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px #22c55e2b}
+.pill.warn{color:#f59e0b;border-color:#f59e0b55;cursor:pointer}
+.toolbar{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.3rem;margin-bottom:.8rem;align-items:center}
+.toolbar button{display:flex;align-items:center;gap:.45rem;white-space:nowrap;flex:none}
+.toolbar hr{width:1px;height:1.6rem;border:0;background:var(--line);margin:0 .2rem;flex:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.8rem;margin-bottom:.8rem}
+@media(min-width:64rem){.stats{grid-template-columns:repeat(4,1fr)}}
+.card small{letter-spacing:.06em;font-size:11px;color:var(--dim)}
+.stat{margin:0;padding:1rem 1rem 0;overflow:hidden;min-width:0;transition:transform .2s,border-color .2s}.stat:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--a) 55%,transparent)}
+.num{font-size:2rem;font-weight:700;letter-spacing:-.04em;line-height:1.2;font-variant-numeric:tabular-nums}.stat .num{font-size:1.9rem}
+.stat .sub{font-size:12px;min-height:2.4em}.meta{display:flex;justify-content:space-between}
+svg.spark{height:3.4rem;width:calc(100% + 2rem);margin:.3rem -1rem 0}
+svg.big{height:10rem;margin:.8rem 0}
+svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
+.wide{margin-bottom:.8rem}.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}
+.key{margin-left:.6rem;font-size:13px}.key.a{color:var(--a)}.key.b{color:var(--a2)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.8rem}.cols small{display:block}.cols b{font-size:1.1rem;font-variant-numeric:tabular-nums}
+.ipline{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;border-top:1px solid var(--line);margin-top:1rem;padding-top:.8rem}
+.ipline button{display:flex;margin-left:auto}
+@media(max-width:48rem){body{padding-bottom:0}main{padding:1rem .8rem 2rem 4.9rem}#toast{bottom:1rem}.hero{padding:1.1rem}.key{margin:0 .6rem 0 0}}
 </style>
-<nav><b><i>⚡</i><em>1TB-VP</em></b>
-<button data-page="dash" title="Dashboard"><span aria-hidden="true">◧</span><em>Dashboard</em></button><button data-page="bots" title="Bots"><span aria-hidden="true">⬢</span><em>Bots</em></button><button data-page="channels" title="Channels"><span aria-hidden="true">➤</span><em>Channels</em></button><button data-page="proxy" title="Proxy Creator"><span aria-hidden="true">⛨</span><em>Proxy Creator</em></button><button data-page="logs" title="Logs"><span aria-hidden="true">☰</span><em>Logs</em></button><button data-page="settings" title="Settings"><span aria-hidden="true">⚙</span><em>Settings</em></button><button id="fold" aria-label="Shrink or widen the menu"><span aria-hidden="true">«</span><em>Minimize</em></button></nav>
+<div id="shade"></div>
+<nav aria-label="Menu"><button id="burger" aria-label="Open the menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><em><b>1TB-VP</b></em></button>
+<button data-page="dash" title="Overview"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1116 0M12 13l4-4M4 18h16"/></svg><em>Overview</em></button><button data-page="bots" title="Bots"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01"/></svg><em>Bots</em></button><button data-page="channels" title="Channels"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 3 3 6z M9 14l5-4"/></svg><em>Channels</em></button><button data-page="proxy" title="Proxy Creator"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg><em>Proxy Creator</em></button><button data-page="logs" title="Logs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><em>Logs</em></button>
+<button id="more" title="Panel Settings" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg><em>Panel Settings</em><em class="chev">⌄</em></button>
+<div id="subs" hidden><button data-set="general" title="General"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><em>General</em></button><button data-set="net" title="Domain and Port"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><em>Domain and Port</em></button><button data-set="account" title="Authentication"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><em>Authentication</em></button><button data-set="secure" title="2-Step Verification"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z"/></svg><em>2-Step Verification</em></button><button data-set="bot" title="Telegram Bot"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><em>Telegram Bot</em></button><button data-set="mail" title="Email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg><em>Email</em></button><button data-set="backup" title="Backup and Restore"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 010 9M12 12v8M9 15l3-3 3 3"/></svg><em>Backup and Restore</em></button><button data-set="update" title="Updates"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/></svg><em>Updates</em></button></div></nav>
 <button id="swatch" title="Change theme" aria-label="Change theme"></button>
 <main>
 <div data-view="dash">
-<div class="hero"><div><small id="today"></small><h1 id="hello">Dashboard</h1><span class="dim">Here is how your server and bots are doing.</span></div><div class="chips" id="chips"></div></div>
-<div class="gauges" id="gauges"></div>
-<div class="card" style="margin-top:1rem"><h3>CPU history</h3><svg viewBox="0 0 59 100" preserveAspectRatio="none"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--a);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--a);stop-opacity:0"/></linearGradient></defs><path class="grid" d="M0 25H59M0 50H59M0 75H59"/><polygon id="area" fill="url(#fade)"/><polyline id="line"/></svg><div class="dim" id="info">Loading…</div></div>
-<div class="duo">
-<div class="card"><h3>Panel</h3><p class="dim">Stop turns off the panel, its bots and the proxy. You can start it again only from the server.</p><div class="row"><button id="restart" onclick="power('restart',this)">Restart</button><button id="stop" class="danger" onclick="power('stop',this)">Stop</button></div></div>
-<div class="card"><h3>Backup and restore</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it. Restoring replaces everything and restarts the panel.</p><p><a href="/api/backup"><button type="button">Download backup</button></a></p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div>
-</div></div>
+<div class="topbar"><span class="pill"><i></i>Panel · Running <span id="ver"></span></span><button id="newver" class="pill warn" hidden></button></div>
+<div class="toolbar">
+<button id="restart" onclick="power('restart',this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/></svg><span>Restart</span></button>
+<button id="stop" class="danger" onclick="power('stop',this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6 6a9 9 0 1012 0"/></svg><span>Stop</span></button><hr>
+<button onclick="openPage('logs')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Logs</span></button>
+<button onclick="openSet('net')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Domain</span></button>
+<button onclick="openSet('backup')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 010 9M12 12v8M9 15l3-3 3 3"/></svg><span>Backup &amp; Restore</span></button></div>
+<div class="hero"><div><small id="today"></small><h1 id="hello">Overview</h1><span class="dim">Here is how your server and bots are doing.</span></div><div class="chips" id="chips"></div></div>
+<div class="stats"><div class="card stat" id="s-cpu"><small>CPU</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-ram"><small>RAM</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-swap"><small>SWAP</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-disk"><small>STORAGE</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div></div>
+<div class="card wide" id="speed"><div class="head"><div><small>NETWORK SPEED</small><div class="dim" id="speed-peak"></div></div><div><span class="key a">↑ Upload <b id="up">0 B/s</b></span> <span class="key b">↓ Download <b id="down">0 B/s</b></span></div></div>
+<svg class="big" viewBox="0 0 59 100" preserveAspectRatio="none"><path class="grid" d="M0 2H59M0 34H59M0 66H59M0 99H59"/><polygon/><polyline/><polyline class="second"/></svg>
+<div class="cols"><div><small>SENT</small><b id="sent">…</b></div><div><small>RECEIVED</small><b id="received">…</b></div><div><small>AVERAGE, LAST 2 MINUTES</small><b id="average">…</b></div></div></div>
+<div class="card wide" id="conn"><small>CONNECTIONS</small><div class="num"><span id="sockets">…</span></div><div class="dim" id="split"></div>
+<svg class="big" viewBox="0 0 59 100" preserveAspectRatio="none"><path class="grid" d="M0 2H59M0 50H59M0 99H59"/><polygon/><polyline/></svg></div>
+<div class="card wide"><div class="cols"><div><small>SERVER UPTIME</small><b id="up-os">…</b></div><div><small>PANEL UPTIME</small><b id="up-panel">…</b></div><div><small>PANEL RAM</small><b id="p-ram">…</b></div><div><small>THREADS</small><b id="p-threads">…</b></div></div>
+<div class="ipline"><small>SERVER IP ADDRESS</small><b id="ip">••• ••• •••</b><button class="mini" onclick="showIp()" aria-label="Show or hide the IP address"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></svg></button></div></div></div>
 
 <div data-view="bots" hidden><h1>Bots</h1>
 <div class="card row"><input id="token" type="password" placeholder="Bot token from @BotFather" autocomplete="off"><button class="go" onclick="addBot()">Add bot</button></div>
@@ -134,23 +176,24 @@ a{color:var(--a)}
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
 <div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
 
-<div data-view="settings" hidden><h1>Settings</h1>
-<div class="tabs"><button data-set="account">Auth Manager</button><button data-set="secure">2-Step Verification</button><button data-set="bot">Telegram Admin-Bot</button><button data-set="net">Port and Domain</button><button data-set="update">Updates</button></div>
-
-<div data-sec="account"><div class="card"><h3>Username and password</h3><label class="field">Username<input id="s-user" autocomplete="username"></label><label class="field">New password (leave empty to keep it)<input id="s-new" type="password" autocomplete="new-password"></label><label class="field">Current password<input id="s-current" type="password" autocomplete="current-password"></label><button class="go" onclick="authDo('account')">Save</button></div>
+<div data-view="settings" hidden><h1 id="set-title">Settings</h1>
+<div data-sec="general"><div class="card"><h3>Panel port</h3><p class="dim">Open the new port in your firewall or host first, or you will lose access. The panel restarts on it.</p><label class="field">Port<input id="n-port" type="number" min="1" max="65535"></label><label class="field">Current password<input id="n-current" type="password" autocomplete="current-password"></label><button id="n-save" onclick="savePort()">Change port</button></div>
+</div>
+<div data-sec="mail" hidden><div class="card"><h3>Email for login codes</h3><p class="dim">Fill this in, then turn on email codes under 2-Step Verification. It is saved when you turn them on.</p><label class="field">Mail server<input id="f-host" placeholder="smtp.gmail.com"></label><label class="field">Port<input id="f-port" type="number" value="465"></label><label class="field">Sending address<input id="f-user" type="email"></label><label class="field">App password (not your normal password)<input id="f-password" type="password" autocomplete="off"></label><label class="field">Send codes to<input id="f-to" type="email"></label><button class="go" onclick="openSet('secure');$('f-method').value='email';$('f-mail').hidden=false">Continue to 2-Step Verification</button></div></div>
+<div data-sec="backup" hidden><div class="card"><h3>Download</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it.</p><a href="/api/backup"><button type="button" class="go">Download backup</button></a></div><div class="card"><h3>Restore</h3><p class="dim">Restoring replaces everything and restarts the panel.</p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div></div>
+<div data-sec="account" hidden><div class="card"><h3>Username and password</h3><label class="field">Username<input id="s-user" autocomplete="username"></label><label class="field">New password (leave empty to keep it)<input id="s-new" type="password" autocomplete="new-password"></label><label class="field">Current password<input id="s-current" type="password" autocomplete="current-password"></label><button class="go" onclick="authDo('account')">Save</button></div>
 <div class="card"><h3>Sessions</h3><p class="dim">After 5 wrong passwords, that address waits 15 minutes. “Log out everywhere else” needs your current password above.</p><div class="row"><button onclick="authDo('logout')">Log out</button><button onclick="authDo('logout-all')">Log out everywhere else</button></div></div></div>
 
 <div data-sec="secure" hidden><div class="card"><h3 id="f-state">2-step verification</h3><p class="dim">After your password, the panel sends a code that you must type. It protects your login. It does not encrypt the tokens stored on your server.</p>
 <label class="field">Send codes by<select id="f-method" onchange="$('f-mail').hidden=this.value!=='email'"><option value="telegram">Telegram (through the Admin-Bot)</option><option value="email">Email</option></select></label>
-<div id="f-mail" hidden><label class="field">Mail server<input id="f-host" placeholder="smtp.gmail.com"></label><label class="field">Port<input id="f-port" type="number" value="465"></label><label class="field">Sending address<input id="f-user" type="email"></label><label class="field">App password (not your normal password)<input id="f-password" type="password" autocomplete="off"></label><label class="field">Send codes to<input id="f-to" type="email"></label></div>
+<p class="dim" id="f-mail" hidden>The mail server is set under <b>Email</b> in the menu. Fill it in there, then press Send test code.</p>
 <label class="field">Current password<input id="f-current" type="password" autocomplete="current-password"></label><div class="row"><button class="go" onclick="authDo('send')">Send test code</button><button onclick="authDo('off')">Turn off</button></div>
 <div id="f-confirm" hidden style="margin-top:1rem"><label class="field">Code you received<input id="f-code" inputmode="numeric" maxlength="6"></label><button class="go" onclick="authDo('confirm')">Turn on</button></div>
 <p class="dim">Locked out? Run <code>python app.py 2fa-off</code> on your server.</p></div></div>
 
 <div data-sec="bot" hidden></div>
 
-<div data-sec="net" hidden><div class="card"><h3>Panel port</h3><p class="dim">Open the new port in your firewall or host first, or you will lose access. The panel restarts on it.</p><label class="field">Port<input id="n-port" type="number" min="1" max="65535"></label><label class="field">Current password<input id="n-current" type="password" autocomplete="current-password"></label><button id="n-save" onclick="savePort()">Change port</button></div>
-<div class="card"><h3>Custom domain on Cloudflare</h3><label class="field">Domain<input id="n-domain" placeholder="panel.example.com" autocapitalize="none"></label><button class="go" onclick="saveDomain()">Save and check</button><p id="n-result"></p>
+<div data-sec="net" hidden><div class="card"><h3>Custom domain on Cloudflare</h3><label class="field">Domain<input id="n-domain" placeholder="panel.example.com" autocapitalize="none"></label><button class="go" onclick="saveDomain()">Save and check</button><p id="n-result"></p>
 <h3>Connect it in Cloudflare</h3><p class="dim"><b>Server with a public IP:</b> add an A record for your domain with that IP and the orange cloud on. Set SSL/TLS to Flexible, and use a panel port Cloudflare forwards over HTTPS: 2053, 2083, 2087, 2096 or 8443. Then open https://your-domain:port. Flexible leaves the link between Cloudflare and your server unencrypted.</p><p class="dim"><b>No public IP:</b> a Cloudflare Tunnel can do it, pointed at http://localhost:<span id="n-local"></span>. You set it up on the server yourself. Check that your host allows tunnels first.</p></div></div>
 
 <div data-sec="update" hidden><div class="card"><h3 id="u-now">Version</h3><p class="dim">Updating downloads from your GitHub repository and restarts the panel. Your bots and settings stay.</p><button class="go" onclick="updateTo('latest',this)">Update to latest</button></div>
@@ -166,7 +209,6 @@ function pick(attr,view,name){
   all(`[data-${attr}]`).forEach(b=>b.classList.toggle('on',b.dataset[attr]===name));
   all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
 }
-all('[data-page]').forEach(b=>b.onclick=()=>{pick('page','view',b.dataset.page);if(b.dataset.page==='logs')loadLogs();if(b.dataset.page==='proxy')loadProxy();if(b.dataset.page==='settings')loadSettings();if(b.dataset.page==='dash')overview()});
 all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
 const THEMES={aurora:'Aurora',green:'Emerald',blue:'White and blue',ocean:'Ocean',sunset:'Sunset',crimson:'Crimson',gold:'Black and gold',mono:'Monochrome',candy:'Candy',rgb:'RGB'};
 function theme(n){
@@ -177,9 +219,29 @@ $('swatch').onclick=()=>{
   const names=Object.keys(THEMES),next=names[(names.indexOf(document.documentElement.dataset.theme)+1)%names.length];
   theme(next);toast(THEMES[next]);
 };
-function fold(mini){document.body.classList.toggle('mini',mini);try{localStorage.nav=mini?'mini':''}catch{}}
-$('fold').onclick=()=>fold(!document.body.classList.contains('mini'));
-try{fold(localStorage.nav==='mini')}catch{}
+const nav=document.querySelector('nav');
+function openMenu(open){
+  nav.classList.toggle('open',open);$('shade').classList.toggle('on',open);$('burger').setAttribute('aria-expanded',open);
+  if(!open)showSubs(false);
+}
+function showSubs(open){$('subs').hidden=!open;$('more').setAttribute('aria-expanded',open)}
+function openPage(name){
+  pick('page','view',name);all('[data-set]').forEach(b=>b.classList.remove('on'));$('more').classList.remove('on');openMenu(false);
+  if(name==='logs')loadLogs();if(name==='proxy')loadProxy();if(name==='dash')overview();
+  window.scrollTo(0,0);
+}
+function openSet(name){
+  pick('page','view','settings');pick('set','sec',name);$('more').classList.add('on');openMenu(false);
+  $('set-title').textContent=document.querySelector(`[data-set=${name}] em`).textContent;
+  loadSettings();window.scrollTo(0,0);
+}
+$('burger').onclick=()=>openMenu(!nav.classList.contains('open'));
+$('shade').onclick=()=>openMenu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)});
+// a closed menu opens first, so the names can be read; choosing one closes it
+all('[data-page]').forEach(b=>b.onclick=()=>nav.classList.contains('open')?openPage(b.dataset.page):openMenu(true));
+$('more').onclick=()=>{if(!nav.classList.contains('open')){openMenu(true);showSubs(true)}else showSubs($('subs').hidden)};
+all('[data-set]').forEach(b=>b.onclick=()=>nav.classList.contains('open')?openSet(b.dataset.set):openMenu(true));
 async function api(url,body){
   const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===401){location='/login';return}
@@ -188,15 +250,57 @@ async function api(url,body){
   return d;
 }
 const gb=n=>(n/1073741824).toFixed(1)+' GB';
-['CPU','RAM','Storage'].forEach(n=>{const c=el('div','','card');c.innerHTML=`<div class="ring"><span></span></div><b>${n}</b><br><small></small>`;$('gauges').append(c)});
+function size(n){const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i?n.toFixed(2):Math.round(n))+' '+u[i]}
+const span=t=>{const d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
+const trail={};  // the last 60 readings of each chart
+function keep(name,value){return trail[name]=[...(trail[name]||[]),value].slice(-60)}
+const line=(values,top)=>values.map((v,i)=>`${i},${99-v/top*96}`).join(' ');
+function chart(box,values,top,second){
+  const points=line(values,top),lines=box.querySelectorAll('polyline');
+  lines[0].setAttribute('points',points);
+  box.querySelector('polygon').setAttribute('points',`0,100 ${points} ${values.length-1},100`);
+  if(second)lines[1].setAttribute('points',line(second,top));
+}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+let last,reading=false;
 async function stats(){
-  const s=await api('/api/stats');if(!s)return;
-  const data=[[s.cpu,'Processor load'],...[s.ram,s.disk].map(([u,t])=>[u/t*100,`${gb(u)} of ${gb(t)}`])];
-  [...$('gauges').children].forEach((c,i)=>{c.querySelector('.ring').style.setProperty('--p',data[i][0]);c.querySelector('span').textContent=Math.round(data[i][0])+'%';c.querySelector('small').textContent=data[i][1]});
-  history_=[...history_,s.cpu].slice(-60);
-  const points=history_.map((v,i)=>`${i},${100-v}`).join(' ');
-  $('line').setAttribute('points',points);$('area').setAttribute('points',`0,100 ${points} ${history_.length-1},100`);
-  $('info').textContent=`Panel uses ${(s.panel_ram/1048576).toFixed(0)} MB RAM and ${s.panel_cpu.toFixed(1)}% CPU. Server up ${(s.uptime/3600).toFixed(1)} hours.`;
+  if(reading||document.querySelector('[data-view=dash]').hidden)return;
+  reading=true;const s=await api('/api/stats').finally(()=>reading=false);if(!s)return;
+  const pct=([used,total])=>total?used/total*100:0;
+  for(const [key,value,sub] of [
+    ['cpu',s.cpu,`${s.cores} ${s.cores===1?'core':'cores'}${s.ghz?' · '+s.ghz+' GHz':''}`],
+    ['ram',pct(s.ram),`${gb(s.ram[0])} / ${gb(s.ram[1])}`],
+    ['swap',pct(s.swap),s.swap[1]?`${gb(s.swap[0])} / ${gb(s.swap[1])}`:'No swap on this server'],
+    ['disk',pct(s.disk),`${gb(s.disk[0])} / ${gb(s.disk[1])}`]]){
+    const card=$('s-'+key),past=keep(key,value);
+    card.querySelector('.num span').textContent=value.toFixed(1);card.querySelector('.sub').textContent=sub;
+    card.querySelector('.avg').textContent=`AVG ${Math.round(mean(past))}%`;card.querySelector('.peak').textContent=`PEAK ${Math.round(Math.max(...past))}%`;
+    chart(card.querySelector('svg'),past,100);
+  }
+  const gap=last?s.now-last.now:0,rate=i=>gap>0?Math.max(0,(s.net[i]-last.net[i])/gap):0;
+  const up=keep('up',rate(0)),down=keep('down',rate(1)),top=Math.max(1024,...up,...down);
+  chart($('speed').querySelector('svg'),up,top,down);
+  $('up').textContent=size(up.at(-1))+'/s';$('down').textContent=size(down.at(-1))+'/s';$('speed-peak').textContent=`Peak ${size(Math.max(...up,...down))}/s`;
+  $('sent').textContent=size(s.net[0]);$('received').textContent=size(s.net[1]);$('average').textContent=`↑ ${size(mean(up))}/s ↓ ${size(mean(down))}/s`;
+  last=s;
+  if(s.sockets){
+    const all_=keep('sockets',s.sockets[0]+s.sockets[1]);
+    $('sockets').textContent=all_.at(-1);$('split').textContent=`TCP ${s.sockets[0]} · UDP ${s.sockets[1]}`;
+    chart($('conn').querySelector('svg'),all_,Math.max(10,...all_)*1.15);
+  }else{$('sockets').textContent='–';$('split').textContent='This server does not allow counting connections.'}
+  $('up-os').textContent=span(s.uptime);$('up-panel').textContent=span(s.panel_uptime);
+  $('p-ram').textContent=size(s.panel_ram);$('p-threads').textContent=s.threads;
+}
+let ipShown=false;
+async function showIp(){
+  if(ipShown){$('ip').textContent='••• ••• •••';ipShown=false;return}
+  const d=await api('/api/proxy',{kind:'ip'});if(d){$('ip').textContent=d.ip;ipShown=true}
+}
+const number=v=>v.replace(/^v/,'').split('.').map(Number);
+const newer=(a,b)=>{const x=number(a),y=number(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
+async function checkUpdate(){
+  const u=await api('/api/update');const latest=u?.releases?.filter(r=>r.installable).map(r=>r.tag).sort((a,b)=>newer(a,b)?-1:1)[0];
+  if(latest&&newer(latest,u.version)){$('newver').textContent='Update '+latest;$('newver').hidden=false;$('newver').onclick=()=>openSet('update')}
 }
 async function refresh(){
   const d=await api('/api/bots');if(!d)return;
@@ -328,9 +432,8 @@ async function loadChat(){
   $('statbox').replaceChildren(...[['Subscribers',r.members],['Admins',r.admins],['Recent posts seen',r.posts],['Reactions on them',r.reactions],['Username',r.username?'@'+r.username:'Private'],['Channel ID',r.id]].map(([k,v])=>el('div',`${k}: ${v}`,'item')));
 }
 async function power(kind,button){
-  const label=button.textContent;
-  if(!label.startsWith('Confirm')){button.textContent='Confirm '+kind;return}
-  button.textContent=kind[0].toUpperCase()+kind.slice(1);
+  const text=button.querySelector('span');
+  if(!text.textContent.startsWith('Confirm')){text.textContent='Confirm '+kind;setTimeout(()=>text.textContent=kind[0].toUpperCase()+kind.slice(1),5000);return}
   if(await api('/api/power',{kind})){
     toast(kind==='stop'?'Panel stopped':'Restarting…');
     if(kind==='restart')setTimeout(()=>location.reload(),6000);
@@ -418,15 +521,13 @@ async function overview(){
   if(!b||!e||!p||!a||!u)return;
   const hour=new Date().getHours();
   $('hello').textContent=`Good ${hour<12?'morning':hour<18?'afternoon':'evening'}, ${a.user}`;
-  $('today').textContent=`${new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})} · version ${u.version}`;
+  $('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});$('ver').textContent='· v'+u.version;
   $('chips').replaceChildren(...[['Bots',b.length],['Channels',b.reduce((n,x)=>n+Object.keys(x.channels).length,0)],['Scheduled',e.schedule.length],['Proxy',p.running?'On':'Off'],['2-step',a.twofa?'On':'Off']].map(([k,v])=>{const c=el('div','','chip');c.append(el('b',v),el('small',k));return c}));
 }
-all('[data-set]').forEach(b=>b.onclick=()=>pick('set','sec',b.dataset.set));
-pick('set','sec','account');
 async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
 setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);
-theme(saved||'aurora');pick('page','view','dash');pick('tab','panel','stats');draw();
-stats();setInterval(stats,3000);refresh();overview();
+theme(saved||'aurora');pick('page','view','dash');pick('set','sec','general');pick('tab','panel','stats');draw();
+stats();setInterval(stats,2000);refresh();overview();checkUpdate();
 </script>
 
 <script src="/extras.js"></script>

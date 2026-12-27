@@ -1,4 +1,4 @@
-import getpass, html, json, logging, re, subprocess, os, random, secrets, sys, threading, time, uuid
+import getpass, html, json, logging, re, subprocess, os, random, secrets, socket, sys, threading, time, uuid
 from collections import deque
 from pathlib import Path
 
@@ -331,8 +331,21 @@ def home():
 
 @app.get("/api/stats")
 def stats():
-    ram, disk = psutil.virtual_memory(), psutil.disk_usage("/")
-    return jsonify(cpu=psutil.cpu_percent(0.3), ram=[ram.used, ram.total], disk=[disk.used, disk.total],
+    ram, disk, swap = psutil.virtual_memory(), psutil.disk_usage("/"), psutil.swap_memory()
+    net, freq = psutil.net_io_counters(), None
+    try:
+        freq = psutil.cpu_freq()
+    except (OSError, NotImplementedError):
+        pass
+    try:  # some containers do not allow this
+        kinds = [c.type for c in psutil.net_connections("inet")]
+        sockets = [kinds.count(socket.SOCK_STREAM), kinds.count(socket.SOCK_DGRAM)]
+    except (psutil.Error, OSError):
+        sockets = None
+    return jsonify(swap=[swap.used, swap.total], net=[net.bytes_sent, net.bytes_recv], sockets=sockets,
+                   cores=psutil.cpu_count(), ghz=round(freq.current / 1000, 2) if freq and freq.current else None,
+                   threads=me.num_threads(), panel_uptime=time.time() - me.create_time(), now=time.time(),
+                   cpu=psutil.cpu_percent(0.3), ram=[ram.used, ram.total], disk=[disk.used, disk.total],
                    panel_ram=me.memory_info().rss, panel_cpu=me.cpu_percent() / psutil.cpu_count(),
                    uptime=time.time() - psutil.boot_time())
 
