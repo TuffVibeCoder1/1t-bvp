@@ -60,6 +60,8 @@ def extra():
                 job = schedule.pop(d.get("id"), None)
                 core.save(SCHEDULE, schedule)
             discard(job)
+        elif kind in ("admin-save", "admin-remove") and core.load(core.CONFIG, {}).get("twofa") == "telegram":
+            raise RuntimeError("Your login codes use this bot. Turn off 2-step verification first.")
         elif kind == "admin-save":
             token, owner = d.get("token", "").strip(), int(d.get("owner"))
             if any(b["token"] == token for b in core.bots.values()):

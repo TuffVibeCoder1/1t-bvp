@@ -34,6 +34,8 @@
 | 🌐 **Proxy Creator** | Run a Telegram proxy on your server and share its link |
 | 💾 **Backup and restore** | Move your bots and settings to another server |
 | ⏻ **Restart and stop** | From the Settings page |
+| 🔐 **Security** | 2-step codes by Telegram or email, login lockout |
+| ⬆️ **Updates** | Update or switch versions from the panel |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start
@@ -92,6 +94,14 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 ## 🛎️ Admin-Bot
 
 Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID in **Settings**. Send `/help` to see its commands.
+
+## ⬆️ Updates and releases
+
+**Settings → Updates** updates to the latest version, or installs a release from 3.0.0 on. Older releases can be downloaded as a zip. To publish a new release, change the number in `VERSION` and merge to `main`.
+
+## 🔐 Security
+
+Turn on 2-step verification under **Settings**. Locked out? Run `python app.py 2fa-off` on the server.
 
 ## 🌐 Proxy
 
