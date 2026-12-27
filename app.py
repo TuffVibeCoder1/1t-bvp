@@ -290,7 +290,8 @@ def backfill(bot_id, chat, first, last):
 
 
 app = Flask(__name__)
-app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_HTTPONLY=True)
+# Lax, so the login also survives opening the panel from a link. Changes need a JSON or X-Panel request.
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True, PERMANENT_SESSION_LIFETIME=30 * 86400)
 
 
 def logged_in():

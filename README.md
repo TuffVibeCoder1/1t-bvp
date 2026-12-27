@@ -122,6 +122,8 @@ Tap **Load an example** to try it, tick **Reply to people with this setup**, the
 
 ## 🔐 Security
 
+You stay logged in for 30 days after your last visit, including after restarts and updates. **Log out** and **Log out everywhere else** end it sooner.
+
 Turn on 2-step verification under **Settings**. Locked out? Run `python app.py 2fa-off` on the server.
 
 ## 🖥️ Terminal
