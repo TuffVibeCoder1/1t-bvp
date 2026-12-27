@@ -1,6 +1,8 @@
 """Bot Builder: who started each bot, and the menus, buttons, commands and values its owner sets up."""
-import math, re, time
+import json, math, re, threading, time, uuid
+from pathlib import Path
 
+import extras
 from flask import jsonify, request
 
 core = data = None
@@ -9,7 +11,12 @@ ID = re.compile(r"[a-z0-9]{1,16}")
 NAME = re.compile(r"[a-z][a-z0-9_]{0,19}")  # value and command names
 OPS = {"+": lambda a, b: a + b, "-": lambda a, b: a - b, "*": lambda a, b: a * b,
        "/": lambda a, b: a / b, "=": lambda a, b: b}
-EMPTY = {"on": False, "start": "", "values": [], "actions": {}, "menu": [], "commands": []}
+FILENAME = re.compile(r"[0-9a-f]{8}\.(mp3|m4a|ogg|jpe?g|png|gif|webp|mp4|mov)")
+KINDS = ("photo", "audio", "voice", "video", "animation")
+EMPTY = {"on": False, "start": "", "values": [], "actions": {}, "menu": [], "commands": [],
+         "invite": {"value": "", "reward": 0}, "join": {"channel": "", "link": "", "text": ""}}
+JOIN_TEXT = "Please join our channel first, then tap “I joined”."
+sending = {}  # bot_id -> progress of its broadcast
 
 
 def init(c):
@@ -18,6 +25,7 @@ def init(c):
     FILE = c.BASE / "builder.json"
     data = c.load(FILE, {})
     c.app.add_url_rule("/api/builder", view_func=api, methods=["GET", "POST"])
+    c.app.add_url_rule("/api/builder/media", view_func=upload, methods=["POST"])
 
 
 def entry(bot_id):
@@ -26,7 +34,9 @@ def entry(bot_id):
 
 def forget(bot_id):
     with core.lock:
-        if data.pop(bot_id, None):
+        old = data.pop(bot_id, None)
+        if old:
+            discard(files_in(old["config"]))
             core.save(FILE, data)
 
 
@@ -35,6 +45,63 @@ def number(value):
     if not math.isfinite(value) or abs(value) > 1e12:
         raise ValueError("Use a number up to 1,000,000,000,000")
     return int(value) if value == int(value) else round(value, 4)
+
+
+# ---------- photos, songs and videos ----------
+
+def media_of(m):
+    """A saved attachment, or None. Only files inside uploads/ are accepted."""
+    if not m:
+        return None
+    name = str(m.get("file", ""))
+    if not FILENAME.fullmatch(name) or m.get("kind") not in KINDS or not (core.BASE / "uploads" / name).exists():
+        raise ValueError("Attach the file again")
+    return {"file": name, "kind": m["kind"], "name": str(m.get("name", name))[:100]}
+
+
+def upload():
+    f = request.files.get("file")
+    try:
+        kind = "animation" if f and f.filename.lower().endswith(".gif") else extras.classify(f)[0]
+        name = uuid.uuid4().hex[:8] + Path(f.filename).suffix.lower()
+        if not FILENAME.fullmatch(name):
+            raise RuntimeError("Choose a JPG, PNG, GIF, MP4, MOV, MP3, M4A or OGG file")
+        folder = core.BASE / "uploads"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        f.save(folder / name)
+    except (RuntimeError, OSError) as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(file=name, kind=kind, name=f.filename[:100])
+
+
+def files_in(config):
+    return {a["media"]["file"] for a in config["actions"].values() if a.get("media")}
+
+
+def discard(names):
+    """Delete attachments that no bot uses any more."""
+    used = set().union(*(files_in(e["config"]) for e in data.values())) if data else set()
+    for name in set(names) - used:
+        (core.BASE / "uploads" / name).unlink(missing_ok=True)
+
+
+def deliver(bot_id, chat, text, entities, markup=None, media=None):
+    token = core.bots[bot_id]["token"]
+    extra = {"reply_markup": markup} if markup else {}
+    if not media:
+        return core.tg(token, "sendMessage", chat_id=chat, text=text[:4096], entities=entities, **extra)
+    kind, method = media["kind"], "send" + media["kind"].title()
+    extra.update(chat_id=chat, caption=text, caption_entities=entities)
+    cache = entry(bot_id).setdefault("files", {})  # Telegram's own id, so a file is uploaded once
+    if media["file"] in cache:
+        return core.tg(token, method, **{kind: cache[media["file"]]}, **extra)
+    form = {k: json.dumps(v) if isinstance(v, (list, dict)) else v for k, v in extra.items()}
+    with open(core.BASE / "uploads" / media["file"], "rb") as stream:
+        sent = core.tg(token, method, files={kind: (media["name"], stream)}, **form)
+    got = sent.get(kind)
+    if got:
+        cache[media["file"]] = (got[-1] if isinstance(got, list) else got)["file_id"]
+    return sent
 
 
 # ---------- checking what the panel saves ----------
@@ -62,7 +129,7 @@ def rows_of(rows, actions, links):
 
 
 def clean_config(d):
-    values, names = [], {"name", "id"}
+    values, names = [], {"name", "id", "link", "invites"}
     for v in d.get("values", [])[:10]:
         name = str(v.get("name", "")).strip().lower()
         if not NAME.fullmatch(name) or name in names:
@@ -75,14 +142,17 @@ def clean_config(d):
     actions = {}
     for key, a in raw.items():
         name, text = str(a.get("name", "")).strip()[:40], str(a.get("text", "")).strip()
-        if not name or not text or len(text) > 3500:
-            raise ValueError("Every message needs a name and a text of up to 3500 characters")
+        media = media_of(a.get("media"))
+        if not name or not (text or media) or len(text) > (900 if media else 3500):
+            raise ValueError("Every message needs a name and a text: up to 3500 characters, or 900 with a file")
         action = {"name": name, "text": text, "buttons": rows_of(a.get("buttons", []), raw, True),
                   "wait": max(0, number(a.get("wait") or 0))}
+        if media:
+            action["media"] = media
         change = a.get("change") or {}
         if change.get("value"):
             op, amount = change.get("op"), number(change.get("num") or 0)
-            if change["value"] not in names - {"name", "id"} or op not in OPS:
+            if change["value"] not in [v["name"] for v in values] or op not in OPS:
                 raise ValueError(f"“{name}” changes a value that does not exist")
             if op == "/" and not amount:
                 raise ValueError("Cannot divide by zero")
@@ -102,7 +172,19 @@ def clean_config(d):
     labels = [b["text"] for row in menu for b in row]
     if len(set(labels)) != len(labels):  # Telegram only tells the bot the name that was tapped
         raise ValueError("Two menu buttons have the same name")
-    return {"on": bool(d.get("on")), "start": start, "values": values, "actions": actions,
+    invite, join = d.get("invite") or {}, d.get("join") or {}
+    value = invite.get("value") or ""
+    if value and value not in [v["name"] for v in values]:
+        raise ValueError("The invite reward uses a value that does not exist")
+    channel, link = str(join.get("channel", "")).strip(), str(join.get("link", "")).strip()
+    if channel:
+        if not re.fullmatch(r"@\w{4,32}|-100\d{5,}", channel):
+            raise ValueError("Write the channel as @name, or its -100… ID")
+        if not channel.startswith("@") and not link.startswith("https://"):
+            raise ValueError("A private channel also needs its https:// invite link")
+    return {"invite": {"value": value, "reward": max(0, number(invite.get("reward") or 0))},
+            "join": {"channel": channel, "link": link[:200], "text": str(join.get("text", "")).strip()[:1000]},
+            "on": bool(d.get("on")), "start": start, "values": values, "actions": actions,
             "menu": menu, "commands": commands}
 
 
@@ -115,12 +197,14 @@ def keyboard(config):
             "resize_keyboard": True, "is_persistent": True}
 
 
-def fill(text, user_id, user):
-    words = {"name": user["name"], "id": user_id, **user["values"]}
+def fill(text, user_id, user, bot_id):
+    words = {"name": user["name"], "id": user_id, "invites": user.get("invites", 0),
+             "link": f"https://t.me/{core.bots[bot_id]['name'].lstrip('@')}?start=ref{user_id}", **user["values"]}
     return re.sub(r"\{(\w+)\}", lambda m: str(words.get(m[1], m[0])), text)
 
 
-def run(token, config, user_id, user, key, start=False):
+def run(bot_id, config, user_id, user, key, start=False):
+    token = core.bots[bot_id]["token"]
     action = config["actions"].get(key)
     if not action:
         return
@@ -146,15 +230,16 @@ def run(token, config, user_id, user, key, start=False):
         core.save(FILE, data)
     if problem:
         return send(problem)
-    text, entities = core.styled(fill(action["text"], user_id, user))
+    text, entities = core.styled(fill(action["text"], user_id, user, bot_id))
+    media = action.get("media")
     inline = [[{"text": b["text"], **({"url": b["url"]} if "url" in b else {"callback_data": "go:" + b["go"]})}
                for b in row] for row in action["buttons"]]
     if inline:
         if start and config["menu"]:  # one message cannot carry both kinds of keyboard
             send("👋", reply_markup=keyboard(config))
-        send(text[:4096], entities=entities, reply_markup={"inline_keyboard": inline})
+        deliver(bot_id, int(user_id), text, entities, {"inline_keyboard": inline}, media)
     else:
-        send(text[:4096], entities=entities, reply_markup=keyboard(config))
+        deliver(bot_id, int(user_id), text, entities, keyboard(config), media)
 
 
 def seen(bot_id, sender):
@@ -171,6 +256,49 @@ def seen(bot_id, sender):
     for v in entry(bot_id)["config"]["values"]:
         user["values"].setdefault(v["name"], v["start"])
     return user
+
+
+def joined(bot_id, config, user_id):
+    channel = config.get("join", {}).get("channel")
+    if not channel:
+        return True
+    try:
+        member = core.tg(core.bots[bot_id]["token"], "getChatMember", chat_id=channel, user_id=int(user_id))
+    except RuntimeError as e:  # a broken setting must not lock everybody out
+        core.log.error("%s: cannot check %s: %s", core.bots[bot_id]["name"], channel, e)
+        return True
+    return member["status"] in ("creator", "administrator", "member") or bool(member.get("is_member"))
+
+
+def ask_to_join(bot_id, config, user_id):
+    join = config["join"]
+    link = join["link"] or "https://t.me/" + join["channel"].lstrip("@")
+    buttons = [[{"text": "📢 Join the channel", "url": link}], [{"text": "✅ I joined", "callback_data": "joined"}]]
+    core.tg(core.bots[bot_id]["token"], "sendMessage", chat_id=int(user_id), text=join["text"] or JOIN_TEXT,
+            reply_markup={"inline_keyboard": buttons})
+
+
+def reward(bot_id, config, user):
+    """Pay whoever invited this new person, once."""
+    with core.lock:
+        friend = entry(bot_id)["users"].get(user.pop("ref", None))
+        if not friend:
+            return
+        friend["invites"] = friend.get("invites", 0) + 1
+        invite = config.get("invite") or EMPTY["invite"]
+        name, amount = invite["value"], invite["reward"]
+        if name:
+            try:
+                friend["values"][name] = number(friend["values"].get(name, 0) + amount)
+            except ValueError:
+                pass
+        core.save(FILE, data)
+        friend_id = next(k for k, v in entry(bot_id)["users"].items() if v is friend)
+    try:
+        core.tg(core.bots[bot_id]["token"], "sendMessage", chat_id=int(friend_id),
+                text="🎉 Someone joined with your link." + (f" +{amount} {name}" if name and amount else ""))
+    except RuntimeError:
+        pass  # they may have blocked the bot
 
 
 def handle(bot_id, update):
@@ -191,9 +319,23 @@ def handle(bot_id, update):
         return True
     sender = query["from"] if query else message["from"]
     with core.lock:
+        new = str(sender["id"]) not in entry(bot_id)["users"]
         user = seen(bot_id, sender)
+        words = (message.get("text") or "").split() if not query else []
+        if user and new and len(words) == 2 and words[0] == "/start" and words[1].startswith("ref"):
+            friend = words[1][3:]
+            if friend != str(sender["id"]) and friend in entry(bot_id)["users"]:
+                user["ref"] = friend
         core.save(FILE, data)
     config = entry(bot_id)["config"]
+    if query and query.get("data") == "joined" and user and config["on"]:
+        ok = joined(bot_id, config, sender["id"])
+        core.tg(token, "answerCallbackQuery", callback_query_id=query["id"],
+                **({} if ok else {"text": "You have not joined yet", "show_alert": True}))
+        if ok:
+            reward(bot_id, config, user)
+            run(bot_id, config, str(sender["id"]), user, config["start"], True)
+        return True
     if query:
         core.tg(token, "answerCallbackQuery", callback_query_id=query["id"])
     if not user or not config["on"]:
@@ -210,8 +352,42 @@ def handle(bot_id, update):
             key = next((c["go"] for c in config["commands"] if "/" + c["command"] == word), None)
         else:
             key = next((b["go"] for row in config["menu"] for b in row if b["text"] == text), None)
-    run(token, config, str(sender["id"]), user, key, start)
+    if not joined(bot_id, config, sender["id"]):
+        ask_to_join(bot_id, config, sender["id"])
+        return True
+    reward(bot_id, config, user)
+    run(bot_id, config, str(sender["id"]), user, key, start)
     return True
+
+
+# ---------- broadcast ----------
+
+def broadcast(bot_id, ids, text, entities, media):
+    progress = sending[bot_id]
+    for n, user_id in enumerate(ids):
+        if bot_id not in core.bots:
+            break
+        for attempt in (1, 2):
+            try:
+                deliver(bot_id, int(user_id), text, entities, media=media)
+                progress["sent"] += 1
+            except (RuntimeError, OSError) as e:
+                wait = re.search(r"retry after (\d+)", str(e))
+                if wait and attempt == 1:
+                    time.sleep(int(wait[1]) + 1)
+                    continue
+                progress["failed"] += 1
+                if "blocked" in str(e) or "deactivated" in str(e):
+                    with core.lock:
+                        entry(bot_id)["users"][user_id]["blocked"] = True
+            break
+        time.sleep(0.05)  # Telegram allows about 30 messages a second
+    with core.lock:
+        progress["running"] = False
+        core.save(FILE, data)
+        if media:
+            discard([media["file"]])
+    core.log.info("Broadcast finished: %s sent, %s failed", progress["sent"], progress["failed"])
 
 
 # ---------- the panel ----------
@@ -225,17 +401,35 @@ def api():
         saved = entry(bot_id)
         if request.method == "GET":
             users = sorted(saved["users"].items(), key=lambda kv: -kv[1]["last"])
-            return jsonify(config=saved["config"], total=len(users),
-                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}}
+            return jsonify(config={**EMPTY, **saved["config"]}, total=len(users), sending=sending.get(bot_id),
+                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0)}
                                   for k, v in users[:200]])
     try:
         if d.get("kind") == "value":
             with core.lock:
                 saved["users"][d["user"]]["values"][d["name"]] = number(d["amount"])
                 core.save(FILE, data)
+        elif d.get("kind") == "broadcast":
+            media = media_of(d.get("media"))
+            text, entities = core.styled(str(d.get("text", "")).strip())
+            if not (text or media) or core.utf16(text) > (1024 if media else 4096):
+                raise ValueError("Write the message: up to 4096 characters, or 1024 with a file")
+            with core.lock:
+                if sending.get(bot_id, {}).get("running"):
+                    raise ValueError("A broadcast is already being sent")
+                ids = [k for k, v in saved["users"].items() if not v["blocked"]]
+                if not ids:
+                    raise ValueError("Nobody has started this bot yet")
+                sending[bot_id] = {"sent": 0, "failed": 0, "total": len(ids), "running": True}
+            threading.Thread(target=broadcast, args=(bot_id, ids, text, entities, media), daemon=True).start()
         else:
             config = clean_config(d["config"])
             token = core.bots[bot_id]["token"]
+            channel = config["join"]["channel"]
+            if channel:
+                me = core.tg(token, "getChatMember", chat_id=channel, user_id=int(token.split(":")[0]))
+                if me["status"] not in ("administrator", "creator"):
+                    raise RuntimeError(f"Make the bot an admin of {channel} first")
             if config["on"]:
                 commands = [{"command": "start", "description": "Start"}] + [
                     {"command": c["command"], "description": c["desc"]} for c in config["commands"]]
@@ -243,7 +437,9 @@ def api():
             elif saved["config"]["on"]:
                 core.tg(token, "deleteMyCommands")
             with core.lock:
+                old = files_in(saved["config"])
                 saved["config"] = config
+                discard(old)
                 for user in saved["users"].values():
                     for v in config["values"]:
                         user["values"].setdefault(v["name"], v["start"])
