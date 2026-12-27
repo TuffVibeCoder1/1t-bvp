@@ -2,6 +2,7 @@
 import threading, time, uuid
 from pathlib import Path
 import psutil
+import adminbot
 from flask import jsonify, request, send_file
 
 core = admin_thread = None
@@ -25,6 +26,7 @@ def init(c):
     SCHEDULE, ADMIN = c.BASE / "schedule.json", c.BASE / "admin.json"
     UPLOADS = c.BASE / "uploads"
     schedule, admin = c.load(SCHEDULE, {}), c.load(ADMIN, {})
+    adminbot.init(c)
     c.app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
     c.app.add_url_rule("/extras.js", view_func=lambda: send_file(c.BASE / "extras.js"), endpoint="js")
     c.app.add_url_rule("/api/extra", view_func=extra, methods=["GET", "POST"])
@@ -50,7 +52,7 @@ def post(bot_id, chat, text):
 
 def extra():
     if request.method == "GET":
-        return jsonify(schedule=[{"id": k, **v} for k, v in schedule.items()], admin=bool(admin))
+        return jsonify(schedule=[{"id": k, **v} for k, v in schedule.items()], admin=bool(admin), url=admin.get("url", ""))
     d = request.json
     kind, bot_id, chat = d.get("kind"), d.get("bot"), d.get("chat")
     text = str(d.get("text", "")).strip()
@@ -70,7 +72,18 @@ def extra():
             admin.update(token=token, owner=owner)
             core.save(ADMIN, admin)
             start_admin()
+            adminbot.connect()
+        elif kind == "admin-url":
+            url = str(d.get("url", "")).strip()
+            if not admin.get("token"):
+                raise RuntimeError("Connect the Admin-Bot first")
+            if url and not url.startswith("https://"):
+                raise RuntimeError("Telegram opens only https:// addresses")
+            admin["url"] = url
+            adminbot.connect()
+            core.save(ADMIN, admin)
         elif kind == "admin-remove":
+            adminbot.disconnect()
             admin.clear()
             core.save(ADMIN, admin)
         else:
@@ -179,30 +192,6 @@ def tell(text):
             core.log.error("Admin-Bot: %s", e)
 
 
-def command(text):
-    word, _, rest = text.partition(" ")
-    channels = [(i, c, b["name"], v["title"]) for i, b in core.bots.items() for c, v in b["channels"].items()]
-    if word == "/stats":
-        return "\n".join(f"{k}: {v:.0f}%" for k, v in status().items())
-    if word == "/channels":
-        return "\n".join(f"{n}. {t} ({name})" for n, (_, _, name, t) in enumerate(channels, 1)) or "No channels"
-    if word == "/logs":
-        return "\n".join(list(core.events)[-15:]) or "No events"
-    if word in ("/post", "/react"):
-        number, _, value = rest.partition(" ")
-        if not number.isdigit() or not 1 <= int(number) <= len(channels) or not value:
-            return "Use a number from /channels, then your text or on/off"
-        bot_id, chat = channels[int(number) - 1][:2]
-        if word == "/post":
-            post(bot_id, chat, value.replace("&", "&amp;").replace("<", "&lt;"))
-        else:
-            with core.lock:
-                core.bots[bot_id]["channels"][chat]["react"] = value == "on"
-                core.save(core.BOTS, core.bots)
-        return "Done"
-    return "/stats\n/channels\n/logs\n/post 1 your text\n/react 1 on"
-
-
 def admin_loop():
     offset = 0
     while True:
@@ -211,15 +200,13 @@ def admin_loop():
             time.sleep(5)
             continue
         try:
-            for u in core.tg(token, "getUpdates", offset=offset, timeout=25, allowed_updates=["message"]):
+            for u in core.tg(token, "getUpdates", offset=offset, timeout=25,
+                             allowed_updates=["message", "callback_query"]):
                 offset = u["update_id"] + 1
-                m = u.get("message", {})
-                # only the owner, in a private chat, may control the panel
-                if m.get("chat", {}).get("id") == admin.get("owner"):
-                    try:
-                        tell(command(m.get("text", "")))
-                    except RuntimeError as e:
-                        tell(str(e))
+                try:
+                    adminbot.handle(u)
+                except Exception:  # one bad message must not stop the Admin-Bot
+                    core.log.exception("Admin-Bot could not handle a message")
         except RuntimeError as e:
             core.log.error("Admin-Bot: %s", e)
             time.sleep(10)
@@ -250,7 +237,8 @@ def timer_loop():
         problems = {f"{k} is above 90%" for k, v in status().items() if v > 90}
         problems |= {f"{core.bots[i]['name']}: {e}" for i, e in list(core.errors.items()) if i in core.bots}
         for p in problems - active:
-            tell("⚠️ " + p)
+            if admin.get("alerts", True):
+                tell("⚠️ " + p)
         active = problems
         time.sleep(15)
 
@@ -265,4 +253,8 @@ def start_admin():
 def start():
     threading.Thread(target=timer_loop, daemon=True).start()
     start_admin()
-    tell("Panel started")
+    try:
+        adminbot.connect()
+    except RuntimeError as e:
+        core.log.error("Admin-Bot: %s", e)
+    tell("Panel started. Send /menu")
