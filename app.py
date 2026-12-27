@@ -545,6 +545,8 @@ ops.init(sys.modules[__name__])
 import account, updates
 account.init(sys.modules[__name__])
 updates.init(sys.modules[__name__])
+import terminal
+terminal.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
@@ -564,6 +566,7 @@ if __name__ == "__main__":
             threading.Thread(target=poll, args=(i,), daemon=True).start()
         extras.start()
         ops.start()
+        terminal.start()
         from waitress import serve
         print(f"Panel on port {cfg['port']}")
-        serve(app, host="0.0.0.0", port=cfg["port"], threads=8)
+        serve(app, host="0.0.0.0", port=cfg["port"], threads=16)

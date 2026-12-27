@@ -37,6 +37,8 @@ def start():
 
 def leave(restart):
     time.sleep(1)  # let the answer reach the browser first
+    import terminal
+    terminal.close_all()
     stop_proxy()
     if restart:
         os.execv(sys.executable, [sys.executable, str(core.BASE / "app.py")])
