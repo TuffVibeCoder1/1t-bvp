@@ -181,7 +181,8 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 <div class="card"><h3>Open a terminal</h3><p class="dim">Anyone who uses it has full control of this server. It closes after 15 minutes without typing.</p>
 <label class="field">Connect to<select id="t-mode" onchange="$('t-ssh').hidden=this.value!=='ssh'"><option value="shell">This server</option><option value="ssh">Another server, with SSH</option></select></label>
 <div id="t-ssh" hidden><label class="field">Server address<input id="t-host" placeholder="203.0.113.5" autocapitalize="none"></label><label class="field">Username<input id="t-user" placeholder="root" autocapitalize="none"></label><label class="field">Port<input id="t-port" type="number" value="22"></label></div>
-<label class="field">Your panel password<input id="t-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')openTerm()"></label><button class="go" onclick="openTerm()">Open terminal</button></div></div>
+<label class="field">Your panel password<input id="t-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')openTerm()"></label><button class="go" onclick="openTerm()">Open terminal</button></div>
+<div class="card"><h3>Run an SSH command</h3><p class="dim">Paste the command your host gave you. It uses the panel password above.</p><label class="field">SSH command<input id="t-command" placeholder="ssh -p 2222 user@host" autocapitalize="none" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')openTerm('command')"></label><div class="row"><button class="go" onclick="openTerm('command')">Connect</button><button onclick="saveCommand()">Save</button></div><p class="dim">Saved commands stay in this browser only.</p><div id="t-saved"></div></div></div>
 <div id="t-live" hidden><div class="keys"><button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="ctrlc">Ctrl+C</button><button data-key="ctrld">Ctrl+D</button><button data-key="up">↑</button><button data-key="down">↓</button><button data-key="left">←</button><button data-key="right">→</button><button onclick="pasteTerm()">Paste</button><button class="danger" onclick="closeTerm()">Close</button></div><div id="screen"></div></div></div>
 
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
@@ -538,6 +539,7 @@ async function overview(){
 const KEYS={esc:'\x1b',tab:'\t',ctrlc:'\x03',ctrld:'\x04',up:'\x1b[A',down:'\x1b[B',right:'\x1b[C',left:'\x1b[D'};
 let session_=null,screen_,fit,typed='',sending=false,parts;
 function showTerm(){
+  drawCommands();
   const problems=[];
   if(location.protocol!=='https:')problems.push('This page is not using HTTPS, so your password and everything you type can be read on the way. Use an HTTPS address.');
   api('/api/auth').then(a=>{
@@ -550,10 +552,25 @@ function loadParts(){
   const add=(tag,props)=>new Promise((ok,no)=>{const e=Object.assign(document.createElement(tag),props,{onload:ok,onerror:no});document.head.append(e)});
   return parts||=Promise.all([add('link',{rel:'stylesheet',href:'/static-term/xterm.css'}),add('script',{src:'/static-term/xterm.js'}).then(()=>add('script',{src:'/static-term/addon-fit.js'}))]);
 }
-async function openTerm(){
+function commands(){try{return JSON.parse(localStorage.ssh||'[]')}catch{return[]}}
+function drawCommands(list=commands()){
+  $('t-saved').replaceChildren(...list.map(c=>{
+    const row=el('div','','item row'),use=el('button','Use','mini'),remove=el('button','Remove','mini');
+    use.onclick=()=>{$('t-command').value=c;openTerm('command')};
+    remove.onclick=()=>keepCommands(commands().filter(x=>x!==c));
+    row.append(el('code',c),use,remove);return row}));
+}
+function keepCommands(list){try{localStorage.ssh=JSON.stringify(list)}catch{}drawCommands(list)}
+function saveCommand(){
+  const c=$('t-command').value.trim();
+  if(!c.startsWith('ssh ')){toast('Paste a command that starts with ssh');return}
+  keepCommands([c,...commands().filter(x=>x!==c)].slice(0,10));
+}
+async function openTerm(mode){
   if(session_)return;
+  if(!$('t-pass').value){toast('Enter your panel password first');$('t-pass').focus();return}
   await loadParts();
-  const d=await api('/api/term',{kind:'open',mode:$('t-mode').value,host:$('t-host').value,user:$('t-user').value,port:$('t-port').value,current:$('t-pass').value});
+  const d=await api('/api/term',{kind:'open',mode:mode||$('t-mode').value,command:$('t-command').value,host:$('t-host').value,user:$('t-user').value,port:$('t-port').value,current:$('t-pass').value});
   $('t-pass').value='';if(!d)return;
   session_=d.id;$('t-open').hidden=true;$('t-live').hidden=false;$('screen').replaceChildren();typed='';
   screen_=new Terminal({cursorBlink:true,fontSize:13,theme:{background:'#05070c'}});fit=new FitAddon.FitAddon();

@@ -1,5 +1,5 @@
 """A terminal on this server, in the browser. It asks for the password every time it is opened."""
-import atexit, base64, fcntl, os, re, secrets, shutil, signal, struct, subprocess, sys, termios, threading, time
+import atexit, base64, fcntl, os, re, secrets, shlex, shutil, signal, struct, subprocess, sys, termios, threading, time
 
 from flask import jsonify, request, send_from_directory
 
@@ -97,7 +97,29 @@ def find(key):
     return s if s and s.stamp == account.stamp(account.config()) else None
 
 
+def parse(line):
+    """Read "ssh [-p port] [-l user] user@host". Other options are refused: some can run programs."""
+    words = shlex.split(line)
+    found = {"port": 22}
+    if not words or words.pop(0) != "ssh":
+        raise RuntimeError("Start the command with ssh, like: ssh -p 2222 user@host")
+    while words:
+        word = words.pop(0)
+        if word[:2] in ("-p", "-l"):
+            value = word[2:] or (words.pop(0) if words else "")
+            found["port" if word[1] == "p" else "user"] = value
+        elif word.startswith("-") or "host" in found:
+            raise RuntimeError("Only -p and -l are supported. Run other commands in a terminal on this server.")
+        else:
+            user, at, found["host"] = word.rpartition("@")
+            if at:
+                found["user"] = user
+    return found
+
+
 def command_for(d):
+    if d.get("mode") == "command":
+        d = {**parse(str(d.get("command", ""))[:500]), "mode": "ssh"}
     if d.get("mode") != "ssh":
         shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
         return [shell, "-l"]
@@ -137,7 +159,7 @@ def term():
                     raise RuntimeError(f"{MAX} terminals are already open. Close one, or restart the panel.")
                 key = secrets.token_urlsafe(24)
                 sessions[key] = Session(command_for(d), account.stamp(c))
-            core.log.info("Terminal opened by %s (%s)", request.remote_addr, "SSH" if d.get("mode") == "ssh" else "shell")
+            core.log.info("Terminal opened by %s (%s)", request.remote_addr, "shell" if d.get("mode") == "shell" else "SSH")
             return jsonify(id=key)
         s = find(d.get("id"))
         if not s:
