@@ -113,10 +113,13 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 .ipline{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;border-top:1px solid var(--line);margin-top:1rem;padding-top:.8rem}
 .ipline button{display:flex;margin-left:auto}
 @media(max-width:48rem){body{padding-bottom:0}main{padding:1rem .8rem 2rem 4.9rem}#toast{bottom:1rem}.hero{padding:1.1rem}.key{margin:0 .6rem 0 0}}
+.note{border:1px solid #f59e0b66;color:#f59e0b;border-radius:.8rem;padding:.8rem 1rem}
+.keys{display:flex;gap:.4rem;overflow-x:auto;margin-bottom:.6rem;padding-bottom:.2rem}.keys button{flex:none;padding:.4rem .8rem}
+#screen{height:min(65vh,36rem);background:#05070c;border:1px solid var(--line);border-radius:1rem;padding:.6rem;overflow:hidden}
 </style>
 <div id="shade"></div>
 <nav aria-label="Menu"><button id="burger" aria-label="Open the menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><em><b>1TB-VP</b></em></button>
-<button data-page="dash" title="Overview"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1116 0M12 13l4-4M4 18h16"/></svg><em>Overview</em></button><button data-page="bots" title="Bots"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01"/></svg><em>Bots</em></button><button data-page="channels" title="Channels"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 3 3 6z M9 14l5-4"/></svg><em>Channels</em></button><button data-page="proxy" title="Proxy Creator"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg><em>Proxy Creator</em></button><button data-page="logs" title="Logs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><em>Logs</em></button>
+<button data-page="dash" title="Overview"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1116 0M12 13l4-4M4 18h16"/></svg><em>Overview</em></button><button data-page="bots" title="Bots"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01"/></svg><em>Bots</em></button><button data-page="channels" title="Channels"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 3 3 6z M9 14l5-4"/></svg><em>Channels</em></button><button data-page="proxy" title="Proxy Creator"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg><em>Proxy Creator</em></button><button data-page="term" title="Terminal"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 9l3 3-3 3M13 15h4"/></svg><em>Terminal</em></button><button data-page="logs" title="Logs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><em>Logs</em></button>
 <button id="more" title="Panel Settings" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg><em>Panel Settings</em><em class="chev">⌄</em></button>
 <div id="subs" hidden><button data-set="general" title="General"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><em>General</em></button><button data-set="net" title="Domain and Port"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><em>Domain and Port</em></button><button data-set="account" title="Authentication"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><em>Authentication</em></button><button data-set="secure" title="2-Step Verification"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z"/></svg><em>2-Step Verification</em></button><button data-set="bot" title="Telegram Bot"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><em>Telegram Bot</em></button><button data-set="mail" title="Email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg><em>Email</em></button><button data-set="backup" title="Backup and Restore"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 010 9M12 12v8M9 15l3-3 3 3"/></svg><em>Backup and Restore</em></button><button data-set="update" title="Updates"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/></svg><em>Updates</em></button></div></nav>
 <button id="swatch" title="Change theme" aria-label="Change theme"></button>
@@ -173,6 +176,14 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 <div class="row"><button class="go" onclick="proxyDo('start')">Create and start</button><button onclick="proxyDo('start',true)">New secret</button><button onclick="proxyDo('stop')">Stop proxy</button></div></div>
 <div class="card"><h3 id="p-state">Not running</h3><p class="dim">Share this link only with people you trust.</p><pre id="p-link"></pre><div class="row"><button onclick="copyLink()">Copy link</button></div></div></div>
 
+<div data-view="term" hidden><h1>Terminal</h1>
+<div id="t-open"><p class="note" id="t-warn" hidden></p>
+<div class="card"><h3>Open a terminal</h3><p class="dim">Anyone who uses it has full control of this server. It closes after 15 minutes without typing.</p>
+<label class="field">Connect to<select id="t-mode" onchange="$('t-ssh').hidden=this.value!=='ssh'"><option value="shell">This server</option><option value="ssh">Another server, with SSH</option></select></label>
+<div id="t-ssh" hidden><label class="field">Server address<input id="t-host" placeholder="203.0.113.5" autocapitalize="none"></label><label class="field">Username<input id="t-user" placeholder="root" autocapitalize="none"></label><label class="field">Port<input id="t-port" type="number" value="22"></label></div>
+<label class="field">Your panel password<input id="t-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')openTerm()"></label><button class="go" onclick="openTerm()">Open terminal</button></div></div>
+<div id="t-live" hidden><div class="keys"><button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="ctrlc">Ctrl+C</button><button data-key="ctrld">Ctrl+D</button><button data-key="up">↑</button><button data-key="down">↓</button><button data-key="left">←</button><button data-key="right">→</button><button onclick="pasteTerm()">Paste</button><button class="danger" onclick="closeTerm()">Close</button></div><div id="screen"></div></div></div>
+
 <div data-view="logs" hidden><h1>Logs</h1><button onclick="loadLogs()">Refresh logs</button>
 <div class="card"><h3>Panel events</h3><pre id="plog"></pre></div><div class="card"><h3>System log</h3><pre id="slog"></pre></div></div>
 
@@ -227,7 +238,7 @@ function openMenu(open){
 function showSubs(open){$('subs').hidden=!open;$('more').setAttribute('aria-expanded',open)}
 function openPage(name){
   pick('page','view',name);all('[data-set]').forEach(b=>b.classList.remove('on'));$('more').classList.remove('on');openMenu(false);
-  if(name==='logs')loadLogs();if(name==='proxy')loadProxy();if(name==='dash')overview();
+  if(name==='logs')loadLogs();if(name==='term')showTerm();if(name==='proxy')loadProxy();if(name==='dash')overview();
   window.scrollTo(0,0);
 }
 function openSet(name){
@@ -524,6 +535,55 @@ async function overview(){
   $('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});$('ver').textContent='· v'+u.version;
   $('chips').replaceChildren(...[['Bots',b.length],['Channels',b.reduce((n,x)=>n+Object.keys(x.channels).length,0)],['Scheduled',e.schedule.length],['Proxy',p.running?'On':'Off'],['2-step',a.twofa?'On':'Off']].map(([k,v])=>{const c=el('div','','chip');c.append(el('b',v),el('small',k));return c}));
 }
+const KEYS={esc:'\x1b',tab:'\t',ctrlc:'\x03',ctrld:'\x04',up:'\x1b[A',down:'\x1b[B',right:'\x1b[C',left:'\x1b[D'};
+let session_=null,screen_,fit,typed='',sending=false,parts;
+function showTerm(){
+  const problems=[];
+  if(location.protocol!=='https:')problems.push('This page is not using HTTPS, so your password and everything you type can be read on the way. Use an HTTPS address.');
+  api('/api/auth').then(a=>{
+    if(a&&!a.twofa)problems.push('2-step verification is off. Turn it on in Panel Settings to protect the terminal.');
+    $('t-warn').textContent=problems.join(' ');$('t-warn').hidden=!problems.length;
+  });
+  if(session_)setTimeout(()=>fit.fit(),50);
+}
+function loadParts(){
+  const add=(tag,props)=>new Promise((ok,no)=>{const e=Object.assign(document.createElement(tag),props,{onload:ok,onerror:no});document.head.append(e)});
+  return parts||=Promise.all([add('link',{rel:'stylesheet',href:'/static-term/xterm.css'}),add('script',{src:'/static-term/xterm.js'}).then(()=>add('script',{src:'/static-term/addon-fit.js'}))]);
+}
+async function openTerm(){
+  if(session_)return;
+  await loadParts();
+  const d=await api('/api/term',{kind:'open',mode:$('t-mode').value,host:$('t-host').value,user:$('t-user').value,port:$('t-port').value,current:$('t-pass').value});
+  $('t-pass').value='';if(!d)return;
+  session_=d.id;$('t-open').hidden=true;$('t-live').hidden=false;$('screen').replaceChildren();typed='';
+  screen_=new Terminal({cursorBlink:true,fontSize:13,theme:{background:'#05070c'}});fit=new FitAddon.FitAddon();
+  screen_.loadAddon(fit);screen_.open($('screen'));screen_.onData(type_);
+  screen_.onResize(({rows,cols})=>api('/api/term',{kind:'size',id:session_,rows,cols}));
+  fit.fit();screen_.focus();read_(d.id);
+}
+async function type_(data){
+  typed+=data;if(sending)return;sending=true;
+  while(typed&&session_){const chunk=typed.slice(0,1000);typed=typed.slice(1000);if(!await api('/api/term',{kind:'input',id:session_,data:chunk}))break}
+  sending=false;
+}
+async function read_(id){
+  let offset=0;
+  while(session_===id){
+    let d;
+    try{const r=await fetch(`/api/term?id=${id}&offset=${offset}`);if(!r.ok)break;d=await r.json()}
+    catch{await new Promise(ok=>setTimeout(ok,2000));continue}
+    if(session_!==id)return;  // closed while waiting
+    offset=d.offset;
+    if(d.data)screen_.write(Uint8Array.from(atob(d.data),c=>c.charCodeAt(0)));
+    if(d.done)break;
+  }
+  if(session_===id){toast('The terminal closed');endTerm()}
+}
+function endTerm(){session_=null;screen_?.dispose();screen_=null;$('t-live').hidden=true;$('t-open').hidden=false}
+async function closeTerm(){const id=session_;endTerm();await api('/api/term',{kind:'close',id})}
+async function pasteTerm(){try{screen_.paste(await navigator.clipboard.readText())}catch{toast('Your browser blocks pasting from this button. Long-press in the terminal.')}screen_?.focus()}
+all('[data-key]').forEach(b=>b.onclick=()=>{type_(KEYS[b.dataset.key]);screen_.focus()});
+addEventListener('resize',()=>{if(session_&&!document.querySelector('[data-view=term]').hidden)fit.fit()});
 async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
 setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);
 theme(saved||'aurora');pick('page','view','dash');pick('set','sec','general');pick('tab','panel','stats');draw();

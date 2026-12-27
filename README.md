@@ -36,6 +36,7 @@
 | ⏻ **Restart and stop** | From the Settings page |
 | 🔐 **Security** | 2-step codes by Telegram or email, login lockout |
 | ⬆️ **Updates** | Update or switch versions from the panel |
+| 🖥️ **Terminal** | A shell on your server, or SSH to another, in the browser |
 | 👀 **Post feed** | See new posts from connected channels |
 
 ## 🚀 Quick start
@@ -102,6 +103,10 @@ Create a separate bot, press **Start** in its chat, then add its token and your 
 ## 🔐 Security
 
 Turn on 2-step verification under **Settings**. Locked out? Run `python app.py 2fa-off` on the server.
+
+## 🖥️ Terminal
+
+Open **Terminal** and enter your panel password. It gives full control of the server, so use the panel over HTTPS and turn on 2-step verification. It uses [xterm.js](https://github.com/xtermjs/xterm.js) (MIT), included in `static/`.
 
 ## 🌐 Proxy
 
