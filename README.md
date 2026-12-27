@@ -94,7 +94,7 @@ Write the message in the **Post** tab, then pick a time in **Schedule**. Attach 
 
 ## 🛎️ Admin-Bot
 
-Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID in **Settings**. Send `/help` to see its commands.
+Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu` for the buttons. Add your HTTPS panel address there to open the panel as a Telegram app.
 
 ## ⬆️ Updates and releases
 

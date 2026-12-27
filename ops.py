@@ -58,7 +58,7 @@ def power():
     return jsonify(ok=True)
 
 
-def backup():
+def make_backup():
     data = io.BytesIO()
     with core.lock, zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
@@ -68,8 +68,15 @@ def backup():
             if UPLOAD.fullmatch("uploads/" + f.name):
                 z.write(f, "uploads/" + f.name)
     data.seek(0)
-    return send_file(data, mimetype="application/zip", as_attachment=True,
-                     download_name=time.strftime("1tb-vp-backup-%Y-%m-%d.zip"))
+    return data
+
+
+def backup_name():
+    return time.strftime("1tb-vp-backup-%Y-%m-%d.zip")
+
+
+def backup():
+    return send_file(make_backup(), mimetype="application/zip", as_attachment=True, download_name=backup_name())
 
 
 def check_backup(z):

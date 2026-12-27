@@ -50,10 +50,13 @@ loadFeed=async function(){
 };
 const admin=el('div','','card');
 admin.innerHTML='<h3>Admin-Bot</h3><p class="dim" id="astate"></p><p class="dim">Use a new bot. Press Start in its chat first, then enter your numeric Telegram user ID.</p><div class="row"><input id="atoken" type="password" placeholder="Admin-Bot token"><input id="aowner" inputmode="numeric" placeholder="Your user ID"><button class="go" onclick="extra(\'admin-save\',{token:$(\'atoken\').value,owner:$(\'aowner\').value})">Connect</button><button onclick="extra(\'admin-remove\')">Disconnect</button></div>';
-document.querySelector('[data-sec=bot]').append(admin);
+const app_=el('div','','card');
+app_.innerHTML='<h3>Open the panel inside Telegram</h3><p class="dim">Adds a Panel button to your Admin-Bot chat. It needs the HTTPS address of this panel. You still log in with your password.</p><label class="field">Panel address<input id="aurl" placeholder="https://panel.example.com" autocapitalize="none"></label><div class="row"><button class="go" onclick="extra(\'admin-url\',{url:$(\'aurl\').value})">Add the button</button><button onclick="$(\'aurl\').value=\'\';extra(\'admin-url\',{url:\'\'})">Remove it</button></div>';
+document.querySelector('[data-sec=bot]').append(admin,app_);
 async function loadExtra(){
   const d=await api('/api/extra');if(!d)return;
   $('astate').textContent=d.admin?'Connected':'Not connected';
+  if(document.activeElement!==$('aurl'))$('aurl').value=d.url||(location.protocol==='https:'?location.origin:'');
   $('queue').replaceChildren(...d.schedule.map(j=>{const row=el('div',`${new Date(j.at*1000).toLocaleString()}${{3600:' (hourly)',86400:' (daily)',604800:' (weekly)'}[j.every]||''}: ${j.name?'🎵 '+j.name+' ':''}${j.text} `,'item'),x=el('button','Cancel');x.onclick=()=>extra('cancel',{id:j.id});row.append(x);return row}));
 }
 loadExtra();setInterval(loadExtra,15000);
