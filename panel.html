@@ -145,6 +145,14 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 .bigbar{display:flex;justify-content:space-between;gap:.6rem;margin-bottom:.6rem}
 #b-body.big{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);padding:.6rem}#b-body.big .phone{max-width:40rem}#b-body.big .bigbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:.4rem 0}#b-body.big>.field{max-width:40rem;margin-inline:auto;margin-bottom:.6rem}
 #toast{z-index:30}
+.flow{height:60vh;overflow:auto;border:1px solid var(--line);border-radius:1rem;margin-bottom:.8rem;background:#101218 radial-gradient(#ffffff1f 1px,transparent 1px) 0 0/18px 18px;color:#fff}
+.world{position:relative;transform-origin:0 0}.wires{position:absolute;inset:0;overflow:visible;pointer-events:none}.wires path{fill:none;stroke-width:2.2}.wires text{font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#101218;stroke-width:4px}.wires .loose{stroke:#fff;stroke-dasharray:5 5}
+.fnode{position:absolute;display:flex;flex-direction:column;justify-content:center;padding:.3rem .6rem;border:2px solid var(--c);border-radius:.9rem;background:color-mix(in srgb,var(--c) 14%,#181b23);box-shadow:0 0 16px -4px var(--c);touch-action:none;user-select:none;cursor:grab;text-align:center;overflow:visible}
+.fnode.on{outline:3px solid #fff;outline-offset:2px}.fnode b{white-space:nowrap;font-size:13px}.fnode b i{font-style:normal;margin-right:.3rem}.fnode small{color:#a1a1aa;font-size:11px;white-space:nowrap;overflow:hidden}
+.port{position:absolute;left:50%;bottom:-13px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--c);border:5px solid #101218;touch-action:none;cursor:crosshair}
+.inspect .tg-chat{justify-content:flex-start;min-height:0}.inspect h3{margin:0}
+.menus{display:flex;gap:.35rem;overflow-x:auto;background:#161618;padding:.5rem .5rem 0}.phone .menus button{flex:none;min-height:2.2rem;padding:.2rem .8rem;font-size:13px;border-radius:2rem;background:#2c2c2e;color:#fff}.phone .menus .on{background:#5278f5}
+#b-body.big .flow{height:72vh}#b-body.big .toolbar{max-width:100%}
 .mono,[data-view=dash] .num,.mini-grid b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .dhead{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.8rem;padding-right:3rem}.dhead h1{margin:0}.online{color:#34d399}
 .card.neon{border:1px dashed color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 9%,var(--card)),var(--card) 55%)}
