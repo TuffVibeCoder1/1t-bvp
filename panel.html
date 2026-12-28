@@ -145,6 +145,20 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 .bigbar{display:flex;justify-content:space-between;gap:.6rem;margin-bottom:.6rem}
 #b-body.big{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);padding:.6rem}#b-body.big .phone{max-width:40rem}#b-body.big .bigbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:.4rem 0}#b-body.big>.field{max-width:40rem;margin-inline:auto;margin-bottom:.6rem}
 #toast{z-index:30}
+.mono,[data-view=dash] .num,.mini-grid b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.8rem;padding-right:3rem}.dhead h1{margin:0}.online{color:#34d399}
+.card.neon{border:1px dashed color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 9%,var(--card)),var(--card) 55%)}
+[data-view=dash] .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}@media(min-width:64rem){[data-view=dash] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+[data-view=dash] .stat .head{align-items:center}.ico{color:var(--c)}[data-view=dash] .stat .num{font-size:1.7rem}.stat .num em{font-style:normal;font-size:.9rem;color:var(--c);margin-left:.15rem}
+.prog{height:.35rem;border-radius:1rem;background:var(--soft);overflow:hidden;margin:.4rem 0}.prog i{display:block;height:100%;width:0;background:var(--c);box-shadow:0 0 10px var(--c);transition:width .6s}
+[data-view=dash] .stat polyline{stroke:var(--c)}[data-view=dash] .stat polygon{fill:var(--c)}[data-view=dash] .stat .meta{flex-wrap:wrap;gap:0 .5rem}
+.split{display:grid;gap:.8rem;margin-bottom:.8rem}@media(min-width:60rem){.split{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}.split .card{margin:0;min-width:0}
+.donut{width:9rem;height:9rem;border-radius:50%;margin:1rem auto;display:grid;place-items:center}.donut>div{width:7.2rem;height:7.2rem;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}.donut b{font-size:1.8rem;line-height:1.1}
+.key-row{display:flex;align-items:center;gap:.5rem;font-size:13px}.key-row i{width:.6rem;height:.6rem;border-radius:50%}.key-row b{margin-left:auto}
+.section{margin:1.2rem 0 .6rem}.services{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.2rem,1fr));gap:.6rem;margin-bottom:.8rem}
+button.service{display:block;text-align:left;margin:0;padding:.6rem;font-weight:400;width:100%}.service .head{flex-direction:column;gap:.15rem;font-size:13px}.service i{font-style:normal;margin-right:.35rem}
+.mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin-top:.6rem}.mini-grid div{background:var(--soft);border-radius:.55rem;padding:.35rem .5rem;min-width:0}.mini-grid small{display:block;font-size:10px}.mini-grid b{font-size:12px;overflow-wrap:anywhere}
+.health .num{color:var(--c)}
 .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-bottom:.8rem}@media(min-width:60rem){.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .sum .card{margin:0;padding:.8rem}.sum .num{font-size:1.6rem}.meter{display:flex;height:.35rem;border-radius:1rem;overflow:hidden;background:var(--soft);margin-top:.5rem}
 .meter i{display:block}.ok{--c:#2fae7a}.warn{--c:#f5b83d}.bad{--c:#ef6f72}.off{--c:var(--soft)}.meter i,.tile{background:var(--c)}
@@ -169,6 +183,8 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 <button id="swatch" title="Change theme" aria-label="Change theme"></button>
 <main>
 <div data-view="dash">
+<div class="dhead"><div><h1>Dashboard</h1><div class="dim mono"><span id="hello">Welcome</span> · <span id="today"></span> · <span class="online">● online</span></div></div>
+<button class="go" onclick="stats();overview()">↻ Refresh</button></div>
 <div class="topbar"><span class="pill"><i></i>Panel · Running <span id="ver"></span></span><button id="newver" class="pill warn" hidden></button></div>
 <div class="toolbar">
 <button id="restart" onclick="power('restart',this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/></svg><span>Restart</span></button>
@@ -176,12 +192,15 @@ svg polygon{fill:var(--a);opacity:.16}svg .second{stroke:var(--a2)}
 <button onclick="openPage('logs')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Logs</span></button>
 <button onclick="openSet('net')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Domain</span></button>
 <button onclick="openSet('backup')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 010 9M12 12v8M9 15l3-3 3 3"/></svg><span>Backup &amp; Restore</span></button></div>
-<div class="hero"><div><small id="today"></small><h1 id="hello">Overview</h1><span class="dim">Here is how your server and bots are doing.</span></div><div class="chips" id="chips"></div></div>
-<div class="stats"><div class="card stat" id="s-cpu"><small>CPU</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-ram"><small>RAM</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-swap"><small>SWAP</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat" id="s-disk"><small>STORAGE</small><div class="num"><span>0</span>%</div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div></div>
-<div class="card wide" id="speed"><div class="head"><div><small>NETWORK SPEED</small><div class="dim" id="speed-peak"></div></div><div><span class="key a">↑ Upload <b id="up">0 B/s</b></span> <span class="key b">↓ Download <b id="down">0 B/s</b></span></div></div>
+<div class="stats"><div class="card stat neon" id="s-cpu" style="--c:#22d3ee"><div class="head"><small>CPU USAGE</small><b class="ico">▣</b></div><div class="num"><span>0</span><em>%</em></div><div class="prog"><i></i></div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat neon" id="s-ram" style="--c:#c084fc"><div class="head"><small>MEMORY</small><b class="ico">▤</b></div><div class="num"><span>0</span><em> GB</em></div><div class="prog"><i></i></div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat neon" id="s-disk" style="--c:#fb923c"><div class="head"><small>STORAGE</small><b class="ico">▥</b></div><div class="num"><span>0</span><em> GB</em></div><div class="prog"><i></i></div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div><div class="card stat neon" id="s-net" style="--c:#34d399"><div class="head"><small>NETWORK</small><b class="ico">⚡</b></div><div class="num"><span>0</span><em></em></div><div class="prog"><i></i></div><div class="dim sub">…</div><div class="meta"><small class="avg"></small><small class="peak"></small></div><svg class="spark" viewBox="0 0 59 100" preserveAspectRatio="none"><polygon/><polyline/></svg></div></div>
+<div class="split"><div class="card neon" id="speed" style="--c:#818cf8"><div class="head"><div><h3>Traffic overview</h3><div class="dim" id="speed-peak"></div></div><div><span class="key a">↑ Upload <b id="up">0 B/s</b></span> <span class="key b">↓ Download <b id="down">0 B/s</b></span></div></div>
 <svg class="big" viewBox="0 0 59 100" preserveAspectRatio="none"><path class="grid" d="M0 2H59M0 34H59M0 66H59M0 99H59"/><polygon/><polyline/><polyline class="second"/></svg>
 <div class="cols"><div><small>SENT</small><b id="sent">…</b></div><div><small>RECEIVED</small><b id="received">…</b></div><div><small>AVERAGE, LAST 2 MINUTES</small><b id="average">…</b></div></div></div>
-<div class="card wide" id="conn"><small>CONNECTIONS</small><div class="num"><span id="sockets">…</span></div><div class="dim" id="split"></div>
+<div class="card neon" style="--c:#f472b6"><h3>Bot health</h3><small class="dim">By status</small><div class="donut" id="donut"><div><b id="donut-total">0</b><small>bots</small></div></div><div id="legend"></div></div></div>
+<h3 class="section">⚗ Services</h3><div class="services" id="services"></div>
+<div class="card neon health" id="health" style="--c:#34d399"><small>SYSTEM HEALTH</small><div class="num" id="health-word">…</div><div class="dim" id="health-why"></div></div>
+<div class="chips" id="chips" hidden></div>
+<div class="card wide neon" id="conn" style="--c:#818cf8"><small>CONNECTIONS</small><div class="num"><span id="sockets">…</span></div><div class="dim" id="split"></div>
 <svg class="big" viewBox="0 0 59 100" preserveAspectRatio="none"><path class="grid" d="M0 2H59M0 50H59M0 99H59"/><polygon/><polyline/></svg></div>
 <div class="card wide"><div class="cols"><div><small>SERVER UPTIME</small><b id="up-os">…</b></div><div><small>PANEL UPTIME</small><b id="up-panel">…</b></div><div><small>PANEL RAM</small><b id="p-ram">…</b></div><div><small>THREADS</small><b id="p-threads">…</b></div></div>
 <div class="ipline"><small>SERVER IP ADDRESS</small><b id="ip">••• ••• •••</b><button class="mini" onclick="showIp()" aria-label="Show or hide the IP address"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></svg></button></div></div></div>
@@ -324,19 +343,24 @@ async function stats(){
   if(reading||document.querySelector('[data-view=dash]').hidden)return;
   reading=true;const s=await api('/api/stats').finally(()=>reading=false);if(!s)return;
   const pct=([used,total])=>total?used/total*100:0;
-  for(const [key,value,sub] of [
-    ['cpu',s.cpu,`${s.cores} ${s.cores===1?'core':'cores'}${s.ghz?' · '+s.ghz+' GHz':''}`],
-    ['ram',pct(s.ram),`${gb(s.ram[0])} / ${gb(s.ram[1])}`],
-    ['swap',pct(s.swap),s.swap[1]?`${gb(s.swap[0])} / ${gb(s.swap[1])}`:'No swap on this server'],
-    ['disk',pct(s.disk),`${gb(s.disk[0])} / ${gb(s.disk[1])}`]]){
-    const card=$('s-'+key),past=keep(key,value);
-    card.querySelector('.num span').textContent=value.toFixed(1);card.querySelector('.sub').textContent=sub;
-    card.querySelector('.avg').textContent=`AVG ${Math.round(mean(past))}%`;card.querySelector('.peak').textContent=`PEAK ${Math.round(Math.max(...past))}%`;
-    chart(card.querySelector('svg'),past,100);
-  }
+  const tile=(key,value,shown,unit,sub,top=100)=>{
+    const card=$('s-'+key),past=keep(key,value),max=top||Math.max(1024,...past);
+    card.querySelector('.num span').textContent=shown;card.querySelector('.num em').textContent=unit;card.querySelector('.sub').textContent=sub;
+    card.querySelector('.prog i').style.width=Math.min(100,value/max*100)+'%';
+    chart(card.querySelector('svg'),past,max);
+    const label=n=>top?Math.round(n)+'%':size(n)+'/s';
+    card.querySelector('.avg').textContent='AVG '+label(mean(past));card.querySelector('.peak').textContent='PEAK '+label(Math.max(...past));
+  };
+  const gbs=n=>(n/1073741824).toFixed(1),ram=pct(s.ram),disk=pct(s.disk);
+  tile('cpu',s.cpu,s.cpu.toFixed(1),'%',`${s.cores} ${s.cores===1?'core':'cores'}${s.ghz?' · '+s.ghz+' GHz':''}`);
+  tile('ram',ram,gbs(s.ram[0]),' GB',`${gb(s.ram[0])} / ${gb(s.ram[1])}${s.swap[1]?' · swap '+Math.round(pct(s.swap))+'%':''}`);
+  tile('disk',disk,gbs(s.disk[0]),' GB',`${gb(s.disk[0])} / ${gb(s.disk[1])}`);
+  hot=[['CPU',s.cpu],['Memory',ram],['Storage',disk]].filter(x=>x[1]>90).map(x=>x[0]+' above 90%');drawHealth();
   const gap=last?s.now-last.now:0,rate=i=>gap>0?Math.max(0,(s.net[i]-last.net[i])/gap):0;
   const up=keep('up',rate(0)),down=keep('down',rate(1)),top=Math.max(1024,...up,...down);
   chart($('speed').querySelector('svg'),up,top,down);
+  const both=up.at(-1)+down.at(-1),[amount,unit]=size(both).split(' ');
+  tile('net',both,amount,' '+unit+'/s',`↑ ${size(up.at(-1))}/s ↓ ${size(down.at(-1))}/s`,0);
   $('up').textContent=size(up.at(-1))+'/s';$('down').textContent=size(down.at(-1))+'/s';$('speed-peak').textContent=`Peak ${size(Math.max(...up,...down))}/s`;
   $('sent').textContent=size(s.net[0]);$('received').textContent=size(s.net[1]);$('average').textContent=`↑ ${size(mean(up))}/s ↓ ${size(mean(down))}/s`;
   last=s;
@@ -567,14 +591,45 @@ async function saveDomain(){
   const d=await api('/api/network',{kind:'domain',domain:$('n-domain').value});
   $('n-result').textContent=d?d.result:'';
 }
+let hot=[],broken=[];
+function drawHealth(){
+  const all_=[...hot,...broken],card=$('health');
+  card.style.setProperty('--c',all_.length?'#f5b83d':'#34d399');
+  $('health-word').textContent=all_.length?'Needs a look':'Healthy';
+  $('health-why').textContent=all_.join(' · ')||'CPU, memory, storage and bots are fine.';
+}
 async function overview(){
   const [b,e,p,a,u]=await Promise.all(['/api/bots','/api/extra','/api/proxy','/api/auth','/api/update?local=1'].map(url=>api(url)));
   if(!b||!e||!p||!a||!u)return;
-  const hour=new Date().getHours();
+  const hour=new Date().getHours(),sum=f=>b.reduce((n,x)=>n+f(x),0);
   $('hello').textContent=`Good ${hour<12?'morning':hour<18?'afternoon':'evening'}, ${a.user}`;
-  $('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});$('ver').textContent='· v'+u.version;
-  $('chips').replaceChildren(...[['Bots',b.length],['Channels',b.reduce((n,x)=>n+Object.keys(x.channels).length,0)],['Scheduled',e.schedule.length],['Proxy',p.running?'On':'Off'],['2-step',a.twofa?'On':'Off']].map(([k,v])=>{const c=el('div','','chip');c.append(el('b',v),el('small',k));return c}));
+  $('today').textContent=new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});$('ver').textContent='· v'+u.version;
+  const errors=b.filter(x=>x.error).length,paused=b.filter(x=>x.paused&&!x.error).length;
+  broken=b.filter(x=>x.error).map(x=>x.name+' has an error');drawHealth();
+  const groups=[['Running',b.length-errors-paused,'#2fae7a'],['Paused',paused,'#f5b83d'],['Error',errors,'#ef6f72']];
+  let at=0;
+  $('donut').style.background=b.length?`conic-gradient(${groups.map(([,n,c])=>`${c} ${at}% ${at+=n/b.length*100}%`).join(',')})`:'var(--soft)';
+  $('donut-total').textContent=b.length;
+  $('legend').replaceChildren(...groups.map(([name,n,c])=>{const row=el('div','','key-row'),dot=el('i');dot.style.background=c;row.append(dot,el('span',name),el('b',n));return row}));
+  const channels=b.flatMap(x=>Object.values(x.channels)),next=e.schedule.map(j=>j.at).sort((x,y)=>x-y)[0];
+  const service=(icon,name,colour,on,open,pairs)=>{
+    const card=el('button','','card neon service');card.type='button';card.onclick=open;card.style.setProperty('--c',colour);
+    const head=el('div','','head'),title=el('b'),state=el('span',on?'● Active':'○ Off',on?'online':'dim');
+    title.append(el('i',icon),name);head.append(title,state);
+    const grid=el('div','','mini-grid');
+    grid.append(...pairs.map(([k,v])=>{const box=el('div');box.append(el('small',k),el('b',v));return box}));
+    card.append(head,grid);return card;
+  };
+  const page=name=>()=>openPage(name);
+  $('services').replaceChildren(
+    service('🤖','Bots','#22d3ee',b.length>errors+paused,page('bots'),[['Bots',b.length+' / 20'],['Channels',channels.length],['Errors',errors],['Paused',paused]]),
+    service('🧩','Bot Builder','#c084fc',b.some(x=>x.builder),page('builder'),[['Replying',sum(x=>+x.builder)],['People',sum(x=>x.people)],['Blocked',sum(x=>x.banned)],['Join gate',sum(x=>+!!x.join)]]),
+    service('🗓','Scheduler','#34d399',e.schedule.length>0,page('channels'),[['Waiting',e.schedule.length],['Repeating',e.schedule.filter(j=>j.every).length],['Next',next?new Date(next*1000).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'–'],['Reacting',channels.filter(c=>c.react).length+' ch']]),
+    service('🛎','Admin-Bot','#fbbf24',e.admin,()=>openSet('bot'),[['Status',e.admin?'Connected':'Not set'],['Mini App',e.url?'On':'Off']]),
+    service('🌐','Proxy','#fb923c',p.running,page('proxy'),[['Status',p.running?'Running':'Stopped'],['Port',p.port]]),
+    service('🛡','Security','#f472b6',!!a.twofa,()=>openSet('secure'),[['2-step',a.twofa||'Off'],['HTTPS',location.protocol==='https:'?'Yes':'No']]));
 }
+setInterval(()=>{if(!document.querySelector('[data-view=dash]').hidden)overview()},10000);
 const KEYS={esc:'\x1b',tab:'\t',ctrlc:'\x03',ctrld:'\x04',up:'\x1b[A',down:'\x1b[B',right:'\x1b[C',left:'\x1b[D'};
 let session_=null,screen_,fit,typed='',sending=false,parts;
 function showTerm(){
