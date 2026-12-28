@@ -104,19 +104,26 @@ The Bots page shows totals, a card for each bot and a colored tile for each of i
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
 
-- **Workflow:** a canvas of blocks. Drag them around, and drag the dot under a block to connect it. Blocks can send, ask a question, continue after a delay, check conditions and notify you.
+- **Workflow:** every trigger, block and menu, as a step-by-step list (default on phones) or a map you can drag. The map has a minimap, zoom, fit to screen and search.
+- **Editing many blocks:** select several and move them together, duplicate, or copy a whole section and paste it, even into another bot. Each block can have a description.
+- **Keyboard (on the map):** Ctrl+C / V / D / A, Delete, arrows, `+` `-` `0` to zoom and fit, `/` to search.
+- **Triggers:** /start, commands, buttons, a keyword, any new message, someone joining or leaving (the bot must be an admin there), a schedule, or a webhook.
+- **Questions:** ask for text, a number, email, phone, contact, date, one or many choices, a location or a file. Wrong answers, retries, a time limit and Cancel can each lead somewhere.
+- **Actions:** save data, HTTP request (public addresses only), forward, pin, delete, ban, stop.
+- **Test:** a pretend chat that runs your unpublished setup. It shows which blocks ran and why, step by step, and lets you change the person’s values. Nothing is sent to Telegram, but **HTTP requests are really made**.
+- **Draft and publish:** changes save by themselves as a draft. People only get them after **Publish**.
 - **Menus:** make as many button menus as you like, and pick which one a button opens.
 - **Chat:** a screen that looks like Telegram. Type inside the message bubble, and tap **+** to add a button. A new button gets its own reply. Tap a button to rename, move or delete it.
 - **Math and timer:** under each message: add, take, multiply, divide or set a value, and set a waiting time.
 - **Buttons:** blue, green or red, with quick emojis and copy. A button under a message can send a reply, open a link or mini app, copy a text or show a popup.
-- **Conditions:** if / else-if / else on a value, invited friends or a random number, to send a different message.
-- **Files:** attach a photo, song or video to any message.
+- **Conditions:** if / else-if / otherwise with AND, OR and groups: saved answers, keyword, user ID, administrator, channel or group member, completed registration, date range, HTTP response, values, invites or luck.
+- **Files:** attach a photo, song, video or document to any message.
 - **Grow:** invite links with a reward for each new friend, and “join my channel first”.
 - **Broadcast:** send one message to everyone who started the bot.
 - **Values:** your own currencies, such as coins or points. Each person has their own amount.
 - **People:** everyone who messaged the bot, with their values. Telegram does not let a bot list earlier users, so the list starts from when the panel is running.
 
-Tap **Load an example** to try it, tick **Reply to people with this setup**, then press **Save**.
+Tap **Load an example** to try it, tick **Reply to people with this setup**, try it under **Test**, then press **Publish**.
 
 ## ⬆️ Updates and releases
 
