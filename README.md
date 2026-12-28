@@ -104,6 +104,8 @@ The Bots page shows totals, a card for each bot and a colored tile for each of i
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
 
+- **Workflow:** a canvas of blocks. Drag them around, and drag the dot under a block to connect it. Blocks can send, ask a question, continue after a delay, check conditions and notify you.
+- **Menus:** make as many button menus as you like, and pick which one a button opens.
 - **Chat:** a screen that looks like Telegram. Type inside the message bubble, and tap **+** to add a button. A new button gets its own reply. Tap a button to rename, move or delete it.
 - **Math and timer:** under each message: add, take, multiply, divide or set a value, and set a waiting time.
 - **Buttons:** blue, green or red, with quick emojis and copy. A button under a message can send a reply, open a link or mini app, copy a text or show a popup.

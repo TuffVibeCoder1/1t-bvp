@@ -13,7 +13,7 @@ OPS = {"+": lambda a, b: a + b, "-": lambda a, b: a - b, "*": lambda a, b: a * b
        "/": lambda a, b: a / b, "=": lambda a, b: b}
 FILENAME = re.compile(r"[0-9a-f]{8}\.(mp3|m4a|ogg|jpe?g|png|gif|webp|mp4|mov)")
 KINDS = ("photo", "audio", "voice", "video", "animation")
-EMPTY = {"on": False, "start": "", "values": [], "actions": {}, "menu": [], "commands": [],
+EMPTY = {"on": False, "start": "", "values": [], "actions": {}, "menu": [], "menus": {}, "commands": [], "pos": {},
          "invite": {"value": "", "reward": 0}, "join": {"channel": "", "link": "", "text": ""}}
 STYLES = ("primary", "success", "danger")  # Telegram's blue, green and red buttons
 TESTS = {">=": operator.ge, "<=": operator.le, ">": operator.gt, "<": operator.lt, "=": operator.eq, "!=": operator.ne}
@@ -151,7 +151,7 @@ def rows_of(rows, actions, links):
 
 
 def clean_config(d):
-    values, names = [], {"name", "id", "link", "invites", "random"}
+    values, names = [], {"name", "id", "link", "invites", "random", "answer"}
     for v in d.get("values", [])[:10]:
         name = str(v.get("name", "")).strip().lower()
         if not NAME.fullmatch(name) or name in names:
@@ -159,6 +159,9 @@ def clean_config(d):
         names.add(name)
         values.append({"name": name, "start": number(v.get("start") or 0)})
     raw = d.get("actions", {})
+    raw_menus = d.get("menus") or {}
+    if len(raw_menus) > 15 or "main" in raw_menus or not all(ID.fullmatch(k) for k in raw_menus):
+        raise ValueError("Up to 15 extra menus")
     if len(raw) > 50 or not all(ID.fullmatch(k) for k in raw):
         raise ValueError("Up to 50 messages")
     actions = {}
@@ -173,13 +176,36 @@ def clean_config(d):
             action["media"] = media
         rules = []
         for r in a.get("rules", [])[:8]:
-            if r.get("value") not in [v["name"] for v in values] + ["invites", "random"] or r.get("op") not in TESTS:
+            text_test = r.get("value") == "answer"
+            if (r.get("value") not in [v["name"] for v in values] + ["invites", "random", "answer"]
+                    or r.get("op") not in (("=", "!=", "has") if text_test else TESTS)):
                 raise ValueError(f"Finish the conditions of “{name}”")
             if r.get("go") not in raw or r["go"] == key:
                 raise ValueError(f"Choose another message for each condition of “{name}”")
-            rules.append({"value": r["value"], "op": r["op"], "num": number(r.get("num") or 0), "go": r["go"]})
+            rules.append({"value": r["value"], "op": r["op"], "go": r["go"],
+                          "num": str(r.get("num", "")).strip()[:100] if text_test else number(r.get("num") or 0)})
         if rules:
             action["rules"] = rules
+        menu = a.get("menu") or ""
+        if menu and menu != "main" and menu not in raw_menus:
+            raise ValueError(f"“{name}” opens a menu that does not exist")
+        if menu:
+            action["menu"] = menu
+        step = a.get("next") or {}
+        if step.get("go"):
+            if step["go"] not in raw or step["go"] == key:
+                raise ValueError(f"Choose another message for the next step of “{name}”")
+            action["next"] = {"go": step["go"], "delay": min(60, max(0, number(step.get("delay") or 0)))}
+        ask = a.get("ask") or {}
+        if ask.get("save") or ask.get("go"):
+            save = str(ask.get("save", "")).strip().lower()
+            if not NAME.fullmatch(save) or save in names:
+                raise ValueError(f"“{name}”: give the answer an English name like address")
+            if ask.get("go") and ask["go"] not in raw:
+                raise ValueError(f"“{name}”: choose what comes after the answer")
+            action["ask"] = {"save": save, "go": ask.get("go") or ""}
+        if str(a.get("notify", "")).strip():
+            action["notify"] = str(a["notify"]).strip()[:500]
         change = a.get("change") or {}
         if change.get("value"):
             op, amount = change.get("op"), number(change.get("num") or 0)
@@ -199,10 +225,18 @@ def clean_config(d):
     start = d.get("start") if d.get("start") in actions else ""
     if d.get("on") and not start:
         raise ValueError("Choose the message that /start sends")
-    menu = rows_of(d.get("menu", []), actions, False)
-    labels = [b["text"] for row in menu for b in row]
-    if len(set(labels)) != len(labels):  # Telegram only tells the bot the name that was tapped
-        raise ValueError("Two menu buttons have the same name")
+    def keyboard_rows(rows):
+        rows = rows_of(rows, actions, False)
+        labels = [b["text"] for row in rows for b in row]
+        if len(set(labels)) != len(labels):  # Telegram only tells the bot the name that was tapped
+            raise ValueError("Two buttons in one menu have the same name")
+        return rows
+
+    menu = keyboard_rows(d.get("menu", []))
+    menus = {k: {"name": str(m.get("name", "")).strip()[:30] or "Menu", "rows": keyboard_rows(m.get("rows", []))}
+             for k, m in raw_menus.items()}
+    pos = {str(k)[:40]: [int(min(8000, max(0, number(v)))) for v in xy[:2]]
+           for k, xy in list((d.get("pos") or {}).items())[:200]}
     invite, join = d.get("invite") or {}, d.get("join") or {}
     value = invite.get("value") or ""
     if value and value not in [v["name"] for v in values]:
@@ -216,20 +250,26 @@ def clean_config(d):
     return {"invite": {"value": value, "reward": max(0, number(invite.get("reward") or 0))},
             "join": {"channel": channel, "link": link[:200], "text": str(join.get("text", "")).strip()[:1000]},
             "on": bool(d.get("on")), "start": start, "values": values, "actions": actions,
-            "menu": menu, "commands": commands}
+            "menu": menu, "menus": menus, "commands": commands, "pos": pos}
 
 
 # ---------- talking to the bot's users ----------
 
-def keyboard(config):
-    if not config["menu"]:
+def rows_for(config, menu_id):
+    return (config.get("menus", {}).get(menu_id) or {}).get("rows") or config["menu"]
+
+
+def keyboard(config, menu_id="main"):
+    rows = rows_for(config, menu_id)
+    if not rows:
         return {"remove_keyboard": True}
-    return {"keyboard": [[{k: b[k] for k in ("text", "style") if k in b} for b in row] for row in config["menu"]],
+    return {"keyboard": [[{k: b[k] for k in ("text", "style") if k in b} for b in row] for row in rows],
             "resize_keyboard": True, "is_persistent": True}
 
 
 def fill(text, user_id, user, bot_id):
-    words = {"name": user["name"], "id": user_id, "invites": user.get("invites", 0),
+    words = {**user.get("answers", {}), "answer": user.get("answer", ""),
+             "name": user["name"], "id": user_id, "invites": user.get("invites", 0),
              "link": f"https://t.me/{core.bots[bot_id]['name'].lstrip('@')}?start=ref{user_id}", **user["values"]}
     return re.sub(r"\{(\w+)\}", lambda m: str(words.get(m[1], m[0])), text)
 
@@ -240,8 +280,13 @@ def decide(config, user, key):
     for _ in range(6):  # two messages that point at each other must not loop for ever
         for r in config["actions"].get(key, {}).get("rules", []):
             name = r["value"]
-            have = roll if name == "random" else user.get("invites", 0) if name == "invites" else user["values"].get(name, 0)
-            if TESTS[r["op"]](have, r["num"]):
+            have = 0 if name == "answer" else roll if name == "random" else user.get("invites", 0) if name == "invites" else user["values"].get(name, 0)
+            if name == "answer":
+                got, want = user.get("answer", "").strip().casefold(), r["num"].casefold()
+                passed = want in got if r["op"] == "has" else (got == want) == (r["op"] == "=")
+            else:
+                passed = TESTS[r["op"]](have, r["num"])
+            if passed:
                 key = r["go"]
                 break
         else:
@@ -270,7 +315,7 @@ def markup_of(action):
     return rows
 
 
-def run(bot_id, config, user_id, user, key, start=False):
+def run(bot_id, config, user_id, user, key, start=False, depth=0):
     key = decide(config, user, key)
     token = core.bots[bot_id]["token"]
     action = config["actions"].get(key)
@@ -305,12 +350,42 @@ def run(bot_id, config, user_id, user, key, start=False):
         for out in row:
             if out.get("callback_data", "").startswith("pop:"):
                 out["callback_data"] += key  # which message the popup button belongs to
+    switch = action.get("menu") or ("main" if start else "")
+    with core.lock:
+        if switch:
+            user["menu"] = switch
+        user.pop("asking", None)
+        if action.get("ask"):
+            user["asking"] = action["ask"]
+        core.save(FILE, data)
+    menu_id = user.get("menu", "main")
     if inline:
-        if start and config["menu"]:  # one message cannot carry both kinds of keyboard
-            send("👋", reply_markup=keyboard(config))
+        if switch and rows_for(config, menu_id):  # one message cannot carry both kinds of keyboard
+            send("👋" if start else "⌨️", reply_markup=keyboard(config, menu_id))
         deliver(bot_id, int(user_id), text, entities, {"inline_keyboard": inline}, media)
     else:
-        deliver(bot_id, int(user_id), text, entities, keyboard(config), media)
+        deliver(bot_id, int(user_id), text, entities, keyboard(config, menu_id), media)
+    if action.get("notify"):
+        who = f"{user['name']} (@{user['username']})" if user.get("username") else f"{user['name']} (ID {user_id})"
+        extras.tell(f"🔔 {core.bots[bot_id]['name']} · {who}\n{fill(action['notify'], user_id, user, bot_id)}")
+    step = action.get("next")
+    if step and not action.get("ask") and depth < 8:  # the limit stops steps that go round in circles
+        then = (bot_id, config, user_id, user, step["go"], False, depth + 1)
+        if step["delay"]:
+            timer = threading.Timer(step["delay"], later, then)
+            timer.daemon = True
+            timer.start()
+        else:
+            run(*then)
+
+
+def later(bot_id, *rest):
+    bot = core.bots.get(bot_id)
+    if bot and not bot.get("paused"):
+        try:
+            run(bot_id, *rest)
+        except (RuntimeError, OSError) as e:
+            core.log.error("%s: delayed step failed: %s", bot["name"], e)
 
 
 def seen(bot_id, sender):
@@ -433,8 +508,21 @@ def handle(bot_id, update):
             key, start = config["start"], True
         elif word:
             key = next((c["go"] for c in config["commands"] if "/" + c["command"] == word), None)
-        else:
-            key = next((b["go"] for row in config["menu"] for b in row if b["text"] == text), None)
+        else:  # the menu the person is looking at first, then any other
+            every = [rows_for(config, user.get("menu", "main")), config["menu"],
+                     *(m["rows"] for m in config.get("menus", {}).values())]
+            key = next((b["go"] for rows in every for row in rows for b in row if b["text"] == text), None)
+    asking = user.get("asking")
+    if asking and not query:
+        with core.lock:
+            user.pop("asking")
+            if key is None and text and not word:  # this message is the answer
+                answers = user.setdefault("answers", {})
+                if asking["save"] in answers or len(answers) < 20:
+                    answers[asking["save"]] = text[:500]
+                user["answer"] = text[:500]
+                key = asking["go"]
+            core.save(FILE, data)
     if not joined(bot_id, config, sender["id"]):
         ask_to_join(bot_id, config, sender["id"])
         return True
@@ -485,7 +573,7 @@ def api():
         if request.method == "GET":
             users = sorted(saved["users"].items(), key=lambda kv: -kv[1]["last"])
             return jsonify(config={**EMPTY, **saved["config"]}, total=len(users), sending=sending.get(bot_id),
-                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0), "banned": v.get("banned", False)}
+                           users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0), "banned": v.get("banned", False), "answers": v.get("answers", {})}
                                   for k, v in users[:200]])
     try:
         if d.get("kind") == "value":

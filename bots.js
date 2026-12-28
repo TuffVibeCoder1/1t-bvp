@@ -91,7 +91,7 @@ function drawPage(){
       const shown=people.filter(u=>`${u.name} @${u.username} ${u.id}`.toLowerCase().includes(words));
       box.replaceChildren(...shown.map(u=>{
         const name=el('b');name.append(dot(u.banned?'bad':u.blocked?'warn':'ok'),u.name||'No name');
-        const note=[u.username&&'@'+u.username,'ID '+u.id,u.banned&&'blocked by you',u.blocked&&'blocked the bot',u.invites&&'invited '+u.invites,...Object.entries(u.values).map(([k,v])=>`${k}: ${v}`)].filter(Boolean).join(' · ');
+        const note=[u.username&&'@'+u.username,'ID '+u.id,u.banned&&'blocked by you',u.blocked&&'blocked the bot',u.invites&&'invited '+u.invites,...Object.entries({...u.values,...u.answers}).map(([k,v])=>`${k}: ${v}`)].filter(Boolean).join(' · ');
         const row=div('part',div('',name,el('div',note,'dim')),
           btn('✉ Message',()=>{writing=writing===u.id?null:u.id;drawPeople()},'mini'),
           btn(u.banned?'Unblock':'Block',async()=>{if(await api('/api/builder',{bot:b.id,kind:'ban',user:u.id,on:!u.banned})){u.banned=!u.banned;drawPeople();load()}},'mini'+(u.banned?'':' danger')));
