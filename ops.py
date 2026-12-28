@@ -6,7 +6,7 @@ from flask import jsonify, request, send_file
 
 STOP_CODE = 42  # run.sh does not restart the panel after this exit code
 FILES = ("bots.json", "schedule.json", "admin.json", "proxy.json", "builder.json")
-UPLOAD = re.compile(r"uploads/[0-9a-f]{8}\.(mp3|m4a|ogg|jpe?g|png|gif|webp|mp4|mov)")
+UPLOAD = re.compile(r"uploads/[0-9a-f]{8}\.(mp3|m4a|ogg|jpe?g|png|gif|webp|mp4|mov|pdf|zip|txt|docx|xlsx|csv)")
 # mtg is the proxy program: https://github.com/9seconds/mtg
 RELEASE = "https://github.com/9seconds/mtg/releases/download/v2.3.0/"
 SUMS, SUMS_SHA256 = "mtg-2.3.0-checksums.txt", "550917d12abd4771ff60adfa1aa6abb725023596d3ffa6c9531ee6284ed87247"

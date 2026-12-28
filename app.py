@@ -213,7 +213,7 @@ def poll(bot_id):
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
                          allowed_updates=["channel_post", "edited_channel_post", "message", "edited_message",
-                                          "message_reaction_count", "callback_query", "my_chat_member"])
+                                          "message_reaction_count", "callback_query", "my_chat_member", "chat_member"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)
@@ -300,7 +300,7 @@ def logged_in():
 
 @app.before_request
 def guard():
-    if request.path in ("/login", "/login/code", "/api/ping"):
+    if request.path in ("/login", "/login/code", "/api/ping") or request.path.startswith("/hook/"):
         return
     if not logged_in():
         return redirect("/login") if request.path == "/" else (jsonify(error="Log in again"), 401)
