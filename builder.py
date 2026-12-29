@@ -211,15 +211,24 @@ def clean_config(d):
         name, text = str(a.get("name", "")).strip()[:40], str(a.get("text", "")).strip()
         media = media_of(a.get("media"))
         logical = any(a.get(k) for k in ("rules", "do", "next", "else", "notify", "change"))
-        if not name or not (text or media or logical) or len(text) > (900 if media else 3500):
+        kind = a.get("type") if a.get("type") in logic.BLOCKS else ""
+        if kind in ("send", "ask") and not (text or media):
+            raise ValueError(f"“{name or key}” needs some text")
+        if kind == "media" and not media:
+            raise ValueError(f"“{name or key}” needs a photo, video or file")
+        if not name or not (text or media or logical or kind) or len(text) > (900 if media else 3500):
             raise ValueError(f"“{name or key}” needs a name, and text or something to do")
         action = {"name": name, "text": text, "buttons": rows_of(a.get("buttons", []), raw, True),
                   "wait": max(0, number(a.get("wait") or 0))}
         if media:
             action["media"] = media
+        if kind:
+            action["type"] = kind
+        if kind == "wait":
+            action["delay"] = min(60, max(0, number(a.get("delay") or 0)))
         owned = [v["name"] for v in values]
         try:
-            rules = logic.clean_rules(a.get("rules", []), owned, raw, key)
+            rules = logic.clean_rules(a.get("rules", []), owned, raw, key, kind in ("if", "random"))
             steps = logic.clean_actions(a.get("do", []))
             ask = a.get("ask") or {}
             if ask.get("save") or ask.get("go"):
@@ -478,9 +487,16 @@ def run(bot_id, config, user_id, user, key, start=False, depth=0):
             sent = deliver(bot_id, int(user_id), text, entities, waiting or keyboard(config, menu_id), media)
     elif waiting:
         send("👇", reply_markup=waiting)
-    if sent and any(s["type"] == "pin" for s in steps):
+    elif action.get("type") == "menu" and switch:  # Telegram only changes a keyboard along with a message
+        send("⌨️", reply_markup=keyboard(config, menu_id))
+        sent = True
+    if isinstance(sent, dict) and sent.get("message_id"):
+        user["last_sent"] = sent["message_id"]
+    # a “Pin” block of its own pins the message an earlier block sent
+    pinned = user.get("last_sent") if action.get("type") == "pin" else isinstance(sent, dict) and sent.get("message_id")
+    if pinned and any(s["type"] == "pin" for s in steps):
         try:
-            tg(token, "pinChatMessage", chat_id=int(user_id), message_id=sent["message_id"])
+            tg(token, "pinChatMessage", chat_id=int(user_id), message_id=pinned)
         except RuntimeError as e:
             trace(key, f"⚠ pin failed: {e}")
     if action.get("notify"):
@@ -496,16 +512,18 @@ def run(bot_id, config, user_id, user, key, start=False, depth=0):
         timer.start()
     step = action.get("next")
     if step and not ask and not stopped:
-        if depth >= 20:  # the limit stops loops that never end
-            return trace(key, "⚠ stopped after 20 steps in a row")
-        then = (bot_id, config, user_id, user, step["go"], False, depth + 1)
-        if step["delay"] and not testing():
-            timer = threading.Timer(step["delay"], later, (run, *then))
+        if depth >= 60:  # the limit stops loops that never end
+            return trace(key, "⚠ stopped after 60 steps in a row")
+        # until something has been said, the next block still counts as the answer to /start
+        then = (bot_id, config, user_id, user, step["go"], start and not sent, depth + 1)
+        delay = action.get("delay", step["delay"])
+        if delay and not testing():
+            timer = threading.Timer(delay, later, (run, *then))
             timer.daemon = True
             timer.start()
         else:
-            if step["delay"]:
-                trace(key, f"waited {step['delay']}s (skipped in the test)")
+            if delay:
+                trace(key, f"waited {delay:g}s (skipped in the test)")
             run(*then)
 
 

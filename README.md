@@ -104,7 +104,7 @@ The Bots page shows totals, a card for each bot and a colored tile for each of i
 
 Set up what your bot says, from the panel. Add the bot on the Bots page, then open **Bot Builder**.
 
-- **Workflow:** every trigger, block and menu, as a step-by-step list (default on phones) or a map you can drag. The map has a minimap, zoom, fit to screen and search.
+- **Workflows:** every command, button and trigger has its own workflow, built from blocks that each do one thing (send a message, ask, if/else, wait, save data and so on). Edit it as a block list (default on phones) or a map you can drag, with a minimap, zoom and search. Blocks from older setups can be split with one tap.
 - **Editing many blocks:** select several and move them together, duplicate, or copy a whole section and paste it, even into another bot. Each block can have a description.
 - **Keyboard (on the map):** Ctrl+C / V / D / A, Delete, arrows, `+` `-` `0` to zoom and fit, `/` to search.
 - **Triggers:** /start, commands, buttons, a keyword, any new message, someone joining or leaving (the bot must be an admin there), a schedule, or a webhook.

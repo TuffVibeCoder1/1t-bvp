@@ -11,6 +11,9 @@ CHAT = re.compile(r"@\w{4,32}|-?\d{5,20}")
 INPUTS = ("text", "number", "email", "phone", "date", "choice", "multi", "location", "contact", "file")
 ACTIONS = ("set", "http", "forward", "pin", "delete", "ban", "stop")
 TRIGGERS = ("keyword", "any", "join", "leave", "schedule", "webhook")
+# one block, one job
+BLOCKS = ("send", "media", "ask", "menu", "if", "random", "wait", "change", "set", "http",
+          "forward", "pin", "delete", "ban", "notify", "stop")
 CANCEL, DONE = "❌ Cancel", "✅ Done"
 HINTS = {"number": "Please send a number.", "email": "That does not look like an email address.",
          "phone": "Please send a phone number.", "date": "Send a date like 2027-03-21.",
@@ -56,14 +59,15 @@ def clean_test(t, values, depth):
     raise ValueError("Finish every condition")
 
 
-def clean_rules(rules, values, keys, own):
+def clean_rules(rules, values, keys, own, loose=False):
     clean = []
     for r in rules[:10]:
-        if r.get("go") not in keys or r["go"] == own:
+        go = r.get("go") or ""
+        if (go or not loose) and (go not in keys or go == own):  # an “If” block may just stop
             raise ValueError("Every condition needs another block to go to")
         tests = r.get("tests") or [{k: r.get(k) for k in ("value", "op", "num", "name") if r.get(k) is not None}]
         group = clean_test({"any": r.get("any"), "tests": tests}, values, 0)
-        clean.append({**group, "go": r["go"]})
+        clean.append({**group, "go": go})
     return clean
 
 
