@@ -38,7 +38,7 @@ const messages=(first='Choose a message')=>[['',first],...Object.entries(cfg.act
 
 // the editor looks like the chat: what you see there is what people get
 let here=null,pressed='/start',history=[],extraOpen=false,botName='';
-const newMessage=(name,text)=>{const k=uid();cfg.actions[k]={name,text,buttons:[],wait:0};return k};
+const newMessage=(name,text)=>{const k=uid();cfg.actions[k]={type:'send',name,text,buttons:[],wait:0};return k};
 // pick a photo, song or video and keep it on the server
 function attach(current,set){
   const wrap=el('div','','tg-file');
@@ -60,6 +60,8 @@ function goTo(key,said){
   if(here&&here!==key)history.push([here,pressed]);here=key;pressed=said;
   if(cfg.actions[key]?.menu)menuView=cfg.actions[key].menu;
   if(tab==='flow')sel='a:'+key;draw()}
+// open the workflow that runs a block
+function showBlock(then,key){const f=flows().find(f=>reach(f.get()).includes(key));if(!f){toast('No workflow reaches that block');return}openIt(f.key);then();draw();centre('a:'+key)}
 let menuView='main';
 const rowsOf=id=>id==='main'||!cfg.menus[id]?cfg.menu:cfg.menus[id].rows;
 const menuNames=()=>[['main','Main menu'],...Object.entries(cfg.menus).map(([k,m])=>[k,m.name])];
@@ -122,10 +124,10 @@ function preview(a){
 const INPUTS=[['text','Any text'],['number','A number'],['email','An email address'],['phone','A phone number (typed)'],['contact','Share contact button'],['date','A date'],['choice','Single choice'],['multi','Multiple choice'],['location','A location'],['file','A file or photo']];
 function after(a,self){
   const wrap=el('div','','rules');
-  wrap.append(el('b','⚡ After this message'),
+  if(!a.type)wrap.append(el('b','⚡ After this message'),
     field('Keyboard under the chat',select([['','Keep the current menu'],...menuNames(),['+','➕ A new menu']],a.menu||'',v=>{
       if(v==='+')v=addMenu();if(v)a.menu=v;else delete a.menu;menuView=v||menuView;draw()})));
-  wrap.append(check('❓ Wait for the person to answer',a.ask,on=>{if(on){let n=1;const used=Object.values(cfg.actions).map(x=>x.ask?.save);while(used.includes('answer_'+n))n++;a.ask={save:'answer_'+n,type:'text',go:'',cancel:true};delete a.next}else delete a.ask}));
+  if(!a.type)wrap.append(check('❓ Wait for the person to answer',a.ask,on=>{if(on){let n=1;const used=Object.values(cfg.actions).map(x=>x.ask?.save);while(used.includes('answer_'+n))n++;a.ask={save:'answer_'+n,type:'text',go:'',cancel:true};delete a.next}else delete a.ask}));
   if(a.ask){
     const q=a.ask,kind=q.type||'text';
     wrap.append(field('What should they send?',select(INPUTS,kind,v=>{q.type=v;draw()})));
@@ -139,21 +141,21 @@ function after(a,self){
     if(Number(q.timeout)>0)wrap.append(field('When time is up, run',choose(q.late,v=>q.late=v,'Just say “Time is up”',self)));
     wrap.append(check('Show a Cancel button',q.cancel,on=>q.cancel=on));
     if(q.cancel)wrap.append(field('When cancelled, run',choose(q.cancelgo,v=>q.cancelgo=v,'Just say “Cancelled”',self)));
-  }else{
+  }else if(!a.type){
     wrap.append(field('Continue to',choose(a.next?.go,v=>{if(v)a.next={delay:0,...a.next,go:v};else delete a.next},'Nothing',self)));
     if(a.next)wrap.append(field('Wait this many seconds first (0 to 60)',input(a.next.delay,v=>a.next.delay=v,{type:'number',min:0,max:60})));
   }
-  wrap.append(field('🔔 Notify me on the Admin-Bot (leave empty for no)',input(a.notify,v=>a.notify=v,{placeholder:'New order: {answer}',dir:'auto'})));
+  if(!a.type)wrap.append(field('🔔 Notify me on the Admin-Bot (leave empty for no)',input(a.notify,v=>a.notify=v,{placeholder:'New order: {answer}',dir:'auto'})));
   return wrap;
 }
 
 // extra things a block does, chosen from a list; no code
 const DOES={set:'💾 Save data',http:'🌐 HTTP request',forward:'↪ Forward their message',pin:'📌 Pin this message',delete:'🗑 Delete their message',ban:'🚫 Ban them from a chat',stop:'⏹ Stop here'};
-function actions_(a){
+function actions_(a,single){
   const wrap=el('div','','rules'),list=a.do||[];
-  wrap.append(el('b','🧩 Actions'));
+  if(!single)wrap.append(el('b','🧩 Actions'));
   list.forEach((d,i)=>{
-    const rule=el('div','','rule act');rule.append(el('b',DOES[d.type]));
+    const rule=el('div','','rule act');if(!single)rule.append(el('b',DOES[d.type]));
     if(d.type==='set')rule.append(field('Name (English)',input(d.name,v=>d.name=v,{autocapitalize:'none',placeholder:'registered'})),field('Value',input(d.value,v=>d.value=v,{dir:'auto',placeholder:'yes, or {answer}'})));
     if(d.type==='http')rule.append(field('Method',select([['GET','GET (read)'],['POST','POST (send)']],d.method||'GET',v=>{d.method=v;draw()})),
       field('Address',input(d.url,v=>d.url=v,{type:'url',placeholder:'https://api.example.com/user/{id}'})),
@@ -161,15 +163,16 @@ function actions_(a){
       field('Which part of the answer (empty = all)',input(d.path,v=>d.path=v,{placeholder:'data.price',autocapitalize:'none'})),
       field('Save the answer as',input(d.save||'response',v=>d.save=v,{autocapitalize:'none'})));
     if(d.type==='forward'||d.type==='ban')rule.append(field('Chat (@name or -100… ID). The bot must be an admin there.',input(d.chat,v=>d.chat=v,{autocapitalize:'none'})));
-    rule.append(button('Remove action',()=>{list.splice(i,1);if(!list.length)delete a.do;touch();draw()}));
+    if(!single)rule.append(button('Remove action',()=>{list.splice(i,1);if(!list.length)delete a.do;touch();draw()}));
     wrap.append(rule);
   });
-  if(list.length<8)wrap.append(select([['','+ Add an action'],...Object.entries(DOES)],'',v=>{if(v){(a.do=list).push({type:v,...(v==='http'?{method:'GET',url:'https://',save:'response'}:v==='set'?{name:'',value:''}:{})});draw()}}));
+  if(!single&&list.length<8)wrap.append(select([['','+ Add an action'],...Object.entries(DOES)],'',v=>{if(v){(a.do=list).push({type:v,...(v==='http'?{method:'GET',url:'https://',save:'response'}:v==='set'?{name:'',value:''}:{})});draw()}}));
   return wrap;
 }
 
 function prepare(){
-  cfg.menus=cfg.menus||{};cfg.pos=cfg.pos||{};cfg.triggers=cfg.triggers||[];
+  cfg.menus=cfg.menus||{};cfg.triggers=cfg.triggers||[];
+  if(!cfg.pos?.v2)cfg.pos={v2:[0,0]};  // places from the old one-big-map layout are dropped
   Object.values(cfg.actions).forEach(a=>(a.rules||[]).forEach(r=>{if(!r.tests){r.tests=[{value:r.value,op:r.op,num:r.num}];delete r.value;delete r.op;delete r.num}}));
   if(cfg.menu&&!cfg.actions[cfg.start])cfg.start=Object.keys(cfg.actions)[0]||newMessage('Welcome','Hello {name} 👋\nPick a button below.');
   if(!cfg.actions[here]){here=cfg.start;pressed='/start';history=[]}
@@ -234,7 +237,7 @@ function sheet(rows,inline){
     let label=b.text,n=2;if(!inline)while(rows.flat().some(x=>x.text===label))label=b.text+' '+n++;
     picked={...b,text:label};if(rows[r].length<(inline?4:3))rows[r].splice(i+1,0,picked);else rows.splice(r+1,0,[picked]);change()}),
     button('🗑 Delete',()=>{rows[r].splice(i,1);picked=null;change()},'danger'),button('✓ Done',()=>{picked=null;draw()},'go'));
-  if(inline&&cfg.actions[b.go])box_.append(button('Edit its reply ➜',()=>{picked=null;goTo(b.go,b.text)}));
+  if(inline&&cfg.actions[b.go]&&tab!=='flow')box_.append(button('Edit its reply ➜',()=>{picked=null;goTo(b.go,b.text)}));
   box_.append(tools,acts);
   return box_;
 }
@@ -286,14 +289,14 @@ function conditions(a,self=here){
   if(!rules.length)wrap.append(el('p','Send people to another block depending on answers, coins, membership, date and more.','dim'));
   rules.forEach((r,n)=>{
     const rule=el('div','','rule'),row=el('div','','row');
-    if(cfg.actions[r.go])row.append(button('Edit that block ➜',()=>{picked=null;goTo(r.go,cfg.actions[r.go].name)}));
+    if(cfg.actions[r.go]&&tab!=='flow')row.append(button('Edit that block ➜',()=>{picked=null;goTo(r.go,cfg.actions[r.go].name)}));
     row.append(button('Remove condition',()=>{rules.splice(n,1);if(!rules.length)delete a.rules;touch();draw()}));
-    rule.append(el('b',n?'ELSE IF':'IF'),testList(r,0),field('THEN run',choose(r.go,v=>r.go=v,'Choose a block',self)),row);
+    rule.append(el('b',n?'ELSE IF':'IF'),testList(r,0),field('THEN run',choose(r.go,v=>r.go=v,a.type?'Nothing (stop)':'Choose a block',self)),row);
     wrap.append(rule);
   });
   wrap.append(button(rules.length?'+ Else if':'+ Add a condition',()=>{
     (a.rules=rules).push({tests:[{value:cfg.values[0]?.name||'answer',...(cfg.values.length?{op:'>=',num:10}:PRESETS.answer)}],go:''});touch();draw()},'plus'));
-  if(rules.length||a.else)wrap.append(field('OTHERWISE (NO)',choose(a.else,v=>{if(v)a.else=v;else delete a.else},'Send this block’s own message',self)));
+  if(rules.length||a.else)wrap.append(field('OTHERWISE (NO)',choose(a.else,v=>{if(v)a.else=v;else delete a.else},a.type?'Nothing (stop)':'Send this block’s own message',self)));
   return wrap;
 }
 
@@ -315,7 +318,9 @@ function chat(){
   const tools=el('div','','tg-tools');
   [['B','b'],['I','i'],['U','u']].forEach(([label,tag])=>tools.append(button(label,()=>wrap(`<${tag}>`,`</${tag}>`))));
   ['name','link','invites',...cfg.values.map(v=>v.name)].forEach(v=>tools.append(button('+'+v,()=>wrap(`{${v}}`,''))));
-  talk.append(el('div',pressed,'tg-me'),bubble,keys(a.buttons,true),tools,seen_);
+  if(a.type&&!['send','media','ask'].includes(a.type)){
+    talk.append(el('div',pressed,'tg-me'),el('p',`This starts with a “${look(a)[1]}” block.`,'tg-note'),button('🧱 Open its workflow',()=>showBlock(()=>{sel='a:'+here},here),'go'));
+  }else talk.append(el('div',pressed,'tg-me'),bubble,keys(a.buttons,true),tools,seen_);
   requestAnimationFrame(grow);
 
   const c=a.change||(a.change={value:'',op:'+',num:1}),more=el('details','','tg-more'),math=el('div','','row');
@@ -326,7 +331,8 @@ function chat(){
     el('p',cfg.values.length?'“Take” stops with a warning when the person does not have enough.':'Add coins or points under Values first.','dim'),
     field('Hours before the same person can use it again (0 = no limit)',input(a.wait,v=>a.wait=v,{type:'number',min:0,step:'any'})));
   if(here!==cfg.start)more.append(button('Delete this message',()=>{removeMessage(here);here=null;picked=null;touch();draw()},'danger'));
-  talk.append(actions_(a),after(a,here),conditions(a),more);
+  if(a.type)talk.append(button('🧱 Open its workflow',()=>showBlock(()=>{sel='a:'+here},here)));
+  else talk.append(actions_(a),after(a,here),conditions(a),more);
 
   const bar=el('div','','tg-bar');bar.append(el('span','☺'),el('em','Message'),el('span','📎'),el('span','🎤'));
   if(!cfg.menus[menuView])menuView='main';
@@ -427,7 +433,7 @@ let big=false;
 const fetchBot=()=>api('/api/builder?bot='+encodeURIComponent($('b-bot').value));
 async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total;sent=d.sending}}
 async function load(keep){
-  if(!keep){here=null;history=[];pressed='/start';sel=null;menuView='main';multi.clear();found='';restart()}
+  if(!keep){here=null;history=[];pressed='/start';sel=null;openFlow=null;adding=null;menuView='main';multi.clear();found='';restart()}
   cfg=null;picked=null;dirty=false;saveNote='';unpublished=false;clearTimeout(timer_);editing=$('b-bot').value;
   if(editing){const d=await fetchBot();if(d){cfg=d.config;cfg.triggers=cfg.triggers||[];users=d.users;total=d.total;sent=d.sending;unpublished=d.draft;hook=d.hook;botName=$('b-bot').selectedOptions[0].text}}
   status();draw();
@@ -462,7 +468,7 @@ $('b-example').onclick=()=>{
   if((dirty||cfg.menu.length||Object.keys(cfg.actions).length>1)&&!b.textContent.startsWith('Confirm')){b.textContent='Confirm: replace my setup';setTimeout(()=>b.textContent='Load an example',5000);return}
   b.textContent='Load an example';
   const msg=(name,text,more)=>({name,text,buttons:[],wait:0,...more});
-  cfg={on:cfg.on,invite:{value:'coins',reward:5},join:cfg.join,start:'welcome',values:[{name:'coins',start:10}],pos:{},triggers:[{id:'hello',type:'keyword',word:'hello',go:'welcome'}],
+  cfg={on:cfg.on,invite:{value:'coins',reward:5},join:cfg.join,start:'welcome',values:[{name:'coins',start:10}],pos:{v2:[0,0]},triggers:[{id:'hello',type:'keyword',word:'hello',go:'welcome'}],
     actions:{welcome:msg('Welcome','Hello <b>{name}</b> 👋\nPick a button below.',{menu:'main'}),
       me:msg('My account','Your ID: {id}\nCoins: {coins}'),
       bonus:msg('Daily bonus','🎁 +5 coins. You now have {coins}.',{wait:24,change:{value:'coins',op:'+',num:5}}),
@@ -478,7 +484,7 @@ $('b-example').onclick=()=>{
     menu:[[{text:'🛒 Buy New Item',go:'shop',style:'success'}],[{text:'🎁 Daily bonus',go:'bonus'},{text:'👤 My account',go:'me'}]],
     menus:{shop:{name:'Shop',rows:[[{text:'🧢 Hat (10 coins)',go:'hat'}],[{text:'🔙 Back',go:'back'}]]}},
     commands:[{command:'account',desc:'My account',go:'me'},{command:'register',desc:'Register',go:'reg'}]};
-  picked=here=sel=null;menuView='main';history=[];multi.clear();restart();touch();draw();toast('Example loaded. Try it in Test, then Publish.');
+  picked=here=sel=openFlow=null;menuView='main';history=[];multi.clear();restart();prepare();oldBlocks().forEach(split);touch();draw();toast('Example loaded. Try it in Test, then Publish.');
 };
 
 // ---------- the workflow canvas ----------
@@ -489,31 +495,9 @@ const short=(t,n=20)=>t.length>n?t.slice(0,n-1)+'…':t;
 const TRIGGERS={keyword:['🔑','A word is sent'],any:['✉️','Any new message'],join:['👋','Someone joins'],leave:['🚪','Someone leaves'],schedule:['⏰','On a schedule'],webhook:['🪝','Webhook received']};
 let mode=phone_?'steps':'map',selecting=false,found='';
 const multi=new Set();
-function graph(){
-  const nodes=[{id:'s',icon:'▶',title:'/start',note:'Trigger',colour:COLOURS.start}],edges=[];
-  const edge=(from,to,label,colour)=>{if(to&&cfg.actions[to])edges.push({from,to:'a:'+to,label,colour})};
-  edge('s',cfg.start,'',COLOURS.start);
-  cfg.commands.forEach((c,i)=>{nodes.push({id:'c:'+i,icon:'⌨',title:'/'+(c.command||'command'),note:'Trigger',colour:COLOURS.command});edge('c:'+i,c.go,'',COLOURS.command)});
-  cfg.triggers.forEach(t=>{const [icon_,title]=TRIGGERS[t.type];nodes.push({id:'t:'+t.id,icon:icon_,title:t.type==='keyword'?'“'+(t.word||'word')+'”':title,note:'Trigger',colour:COLOURS.trigger});edge('t:'+t.id,t.go,'',COLOURS.trigger)});
-  menuNames().forEach(([k,name])=>{
-    nodes.push({id:'m:'+k,icon:'▦',title:name,note:'Menu buttons',colour:COLOURS.menu});
-    rowsOf(k).flat().forEach(b=>edge('m:'+k,b.go,b.text,COLOURS.menu))});
-  Object.entries(cfg.actions).forEach(([k,a])=>{
-    const kind=a.ask?'ask':a.rules?.length?'if':a.notify?'end':'message';
-    const marks=[a.do?.length&&'🧩',a.media&&'📎',a.change?.value&&'🧮',a.wait>0&&'⏱',a.ask&&'❓',a.rules?.length&&'🔀',a.notify&&'🔔'].filter(Boolean).join(' ');
-    nodes.push({id:'a:'+k,icon:{ask:'❓',if:'🔀',end:'🔔',message:'💬'}[kind],title:a.name,note:[marks,a.note].filter(Boolean).join(' ')||'Message',colour:COLOURS[kind]});
-    a.buttons.flat().forEach(b=>edge('a:'+k,b.go,b.text,'#60a5fa'));
-    (a.rules||[]).forEach(r=>edge('a:'+k,r.go,'if '+r.tests.map(said).join(r.any?' or ':' and '),COLOURS.if));
-    edge('a:'+k,a.else,'otherwise',COLOURS.if);
-    if(a.ask){edge('a:'+k,a.ask.go,'answer',COLOURS.ask);edge('a:'+k,a.ask.fail,'too many tries',COLOURS.end);edge('a:'+k,a.ask.late,'time up',COLOURS.end);edge('a:'+k,a.ask.cancelgo,'cancel',COLOURS.end)}
-    if(a.next)edge('a:'+k,a.next.go,a.next.delay>0?`after ${a.next.delay}s`:'then',COLOURS.message);
-    if(a.menu&&!(a.menu==='main'))edges.push({from:'a:'+k,to:'m:'+a.menu,label:'opens',colour:COLOURS.menu});
-  });
-  return {nodes,edges};
-}
 // give every node without a place one, row by row from the triggers down
 function place(nodes,edges){
-  const depth={},queue=nodes.filter(n=>n.id==='s'||n.id[0]==='c'||n.id[0]==='t'||n.id==='m:main').map(n=>n.id);
+  const depth={},queue=nodes.filter(n=>n.id==='r').map(n=>n.id);
   queue.forEach(id=>depth[id]=0);
   for(let i=0;i<queue.length;i++)edges.filter(e=>e.from===queue[i]).forEach(e=>{if(!(e.to in depth)){depth[e.to]=depth[queue[i]]+1;queue.push(e.to)}});
   const last=Math.max(0,...Object.values(depth))+1,used={};
@@ -529,24 +513,327 @@ const NS='http://www.w3.org/2000/svg';
 const shape=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;return e};
 const curve=(x1,y1,x2,y2)=>`M${x1} ${y1} C${x1} ${y1+50} ${x2} ${y2-50} ${x2} ${y2}`;
 
+// ---------- one workflow for each command, button and trigger ----------
+// Every workflow is its own chain of blocks, and every block does one thing.
+const KINDS={
+  send:['✉️','Send message','Messages','#34d399'],media:['🖼','Photo, video or file','Messages','#34d399'],ask:['❓','Ask a question','Messages','#fbbf24'],menu:['▦','Show a button menu','Messages','#c084fc'],
+  if:['🔀','If / Else','Logic','#fb923c'],random:['🎲','Random split','Logic','#fb923c'],wait:['⏳','Wait','Logic','#94a3b8'],stop:['⏹','Stop','Logic','#f472b6'],
+  set:['💾','Save data','Data','#22d3ee'],change:['🧮','Change coins or points','Data','#22d3ee'],http:['🌐','HTTP request','Data','#22d3ee'],
+  notify:['🔔','Notify me','Actions','#f472b6'],forward:['↪','Forward their message','Actions','#60a5fa'],pin:['📌','Pin the last message','Actions','#60a5fa'],delete:['🗑','Delete their message','Actions','#60a5fa'],ban:['🚫','Ban them from a chat','Actions','#f87171']};
+const DO_KINDS=['set','http','forward','pin','delete','ban','stop'];
+let openFlow=null,adding=null,hunting='';
+
+function blank(type){
+  const a={type,name:'',text:'',buttons:[],wait:0};
+  if(type==='send')a.text='Write your message';
+  if(type==='ask'){let n=1;const used=Object.values(cfg.actions).map(x=>x.ask?.save);while(used.includes('answer_'+n))n++;
+    a.text='Write your question';a.ask={save:'answer_'+n,type:'text',go:'',cancel:true}}
+  if(type==='menu')a.menu='main';
+  if(type==='if')a.rules=[{tests:[{value:'answer',...PRESETS.answer}],go:''}];
+  if(type==='random')a.rules=[{tests:[{value:'random',op:'<=',num:50}],go:''}];
+  if(type==='wait')a.delay=5;
+  if(type==='change'){if(!cfg.values.length)cfg.values.push({name:'coins',start:0});a.change={value:cfg.values[0].name,op:'+',num:1}}
+  if(DO_KINDS.includes(type))a.do=[{type,...(type==='http'?{method:'GET',url:'https://',save:'response'}:type==='set'?{name:'',value:''}:{})}];
+  let n=1;const names=Object.values(cfg.actions).map(x=>x.name);while(names.includes(KINDS[type][1]+' '+n))n++;
+  a.name=KINDS[type][1]+' '+n;
+  const k=uid();cfg.actions[k]=a;return k;
+}
+const look=a=>KINDS[a.type]||['🧩','Old block with several actions','','#a1a1aa'];
+function summary(a){
+  if(a.type==='send'||a.type==='ask'||(a.type==='media'&&a.text))return short(a.text.replace(/\n/g,' '),50);
+  if(a.type==='media')return a.media?.name||'Choose a file';
+  if(a.type==='menu')return (menuNames().find(m=>m[0]===a.menu)||[])[1]||'';
+  if(a.type==='if'||a.type==='random')return a.rules?.length?'if '+a.rules[0].tests.map(said).join(a.rules[0].any?' or ':' and '):'';
+  if(a.type==='wait')return `${a.delay||0} seconds`;
+  if(a.type==='change')return a.change?`${a.change.value} ${a.change.op} ${a.change.num}`:'';
+  if(a.type==='set')return a.do?.[0].name?`${a.do[0].name} = ${a.do[0].value}`:'Choose what to save';
+  if(a.type==='http')return short(a.do?.[0].url||'',40);
+  if(a.type==='notify')return short(a.notify||'Write the note',40);
+  if(a.type==='forward'||a.type==='ban')return a.do?.[0].chat||'Choose the chat';
+  if(a.type)return '';
+  return short(a.text.replace(/\n/g,' '),50)||a.name;
+}
+
+// the places where a block can continue
+function outputs(k){
+  const a=cfg.actions[k],out=[];
+  const slot=(label,go,set,colour)=>out.push({label,go:cfg.actions[go]?go:'',set,colour});
+  const branching=a.type==='if'||a.type==='random';
+  (a.rules||[]).forEach((r,i)=>slot(a.type==='random'?`🎲 ${r.tests[0].num}% of the time`:`✅ If ${short(r.tests.map(said).join(r.any?' or ':' and '),34)}`,r.go,v=>r.go=v,COLOURS.if));
+  if(branching||a.rules?.length||a.else)slot(a.type==='random'?'🎲 The other times':'❌ Otherwise',a.else,v=>{if(v)a.else=v;else delete a.else},COLOURS.if);
+  if(branching)return out;
+  const q=a.ask;
+  if(q){
+    slot('💬 When they answer',q.go,v=>q.go=v,COLOURS.ask);
+    if(Number(q.retries)>0)slot('⚠ Too many wrong tries',q.fail,v=>q.fail=v,COLOURS.end);
+    if(Number(q.timeout)>0)slot('⌛ Time is up',q.late,v=>q.late=v,COLOURS.end);
+    if(q.cancel)slot('❌ Cancelled',q.cancelgo,v=>q.cancelgo=v,COLOURS.end);
+  }else if(a.type!=='stop')slot('',a.next?.go,v=>{if(v)a.next={delay:a.next?.delay||0,go:v};else delete a.next},COLOURS.message);
+  return out;
+}
+// every block a workflow reaches, in the order it runs
+function reach(first){
+  const seen=[],queue=cfg.actions[first]?[first]:[];
+  while(queue.length){const k=queue.shift();if(seen.includes(k))continue;seen.push(k);outputs(k).forEach(o=>o.go&&queue.push(o.go))}
+  return seen;
+}
+
+function flows(){
+  const list=[{key:'start',icon:'▶',title:'/start',note:'Runs when someone starts the bot',group:'Commands',colour:COLOURS.start,get:()=>cfg.start,set:v=>cfg.start=v}];
+  cfg.commands.forEach((c,i)=>list.push({key:'c:'+i,icon:'⌨',title:'/'+(c.command||'new command'),note:c.desc||'Command',group:'Commands',colour:COLOURS.command,command:c,get:()=>c.go,set:v=>c.go=v}));
+  const button_=(key,b,group,note,rows)=>list.push({key,icon:'🔘',title:b.text||'Button',note,group,colour:COLOURS.menu,key_:b,rows,get:()=>b.go,set:v=>b.go=v});
+  menuNames().forEach(([m,name])=>rowsOf(m).forEach((row,r)=>row.forEach((b,c)=>{if(b.go!==undefined)button_(`b:${m}:${r}:${c}`,b,'Menu buttons',name,rowsOf(m))})));
+  Object.entries(cfg.actions).forEach(([k,a])=>a.buttons.forEach((row,r)=>row.forEach((b,c)=>{if(b.go!==undefined)button_(`i:${k}:${r}:${c}`,b,'Buttons under messages','Under “'+a.name+'”',a.buttons)})));
+  cfg.triggers.forEach(t=>list.push({key:'t:'+t.id,icon:TRIGGERS[t.type][0],title:t.type==='keyword'?'“'+(t.word||'word')+'”':TRIGGERS[t.type][1],note:'Trigger',group:'Triggers',colour:COLOURS.trigger,trigger:t,get:()=>t.go,set:v=>t.go=v}));
+  return list;
+}
+const current=()=>flows().find(f=>f.key===openFlow);
+// show one workflow; positions come from where you dragged its blocks, else they are laid out afresh
+function openIt(key){
+  openFlow=key;sel=null;picked=null;adding=null;selecting=false;found='';multi.clear();tab='flow';
+  if(current())graph().nodes.forEach(n=>{const own=cfg.pos['d:'+n.id.slice(2)];if(own&&n.id[0]==='a')cfg.pos[n.id]=[...own];else delete cfg.pos[n.id]});
+  draw();
+}
+
+function graph(){
+  const f=current();if(!f)return {nodes:[],edges:[]};
+  const nodes=[{id:'r',icon:f.icon,title:f.title,note:'Start here',colour:f.colour}],edges=[],first=f.get();
+  if(cfg.actions[first])edges.push({from:'r',to:'a:'+first,label:'',colour:f.colour});
+  reach(first).forEach(k=>{
+    const a=cfg.actions[k],[icon_,title,,colour]=look(a);
+    nodes.push({id:'a:'+k,icon:icon_,title:a.type?title:a.name,note:a.note||summary(a)||title,colour});
+    outputs(k).forEach(o=>o.go&&edges.push({from:'a:'+k,to:'a:'+o.go,label:o.label,colour:o.colour}));
+  });
+  return {nodes,edges};
+}
+
+// ---------- adding, copying and removing ----------
+// the empty place at the end of a chain that starts at the selected block, or at the top
+function endOf(from){
+  const f=current();
+  let at={from:'r',i:0,go:f.get(),set:f.set};
+  if(from?.startsWith('a:'))at={from,i:0,...outputs(from.slice(2))[0]};
+  for(let n=0;n<60&&at.go;n++){const o=outputs(at.go)[0];if(!o)break;at={from:'a:'+at.go,i:0,...o}}
+  return at;
+}
+const slotAt=(from,i)=>from==='r'?{go:current().get(),set:current().set}:outputs(from.slice(2))[i];
+// put a block into a place; whatever was there carries on after it
+function splice(slot,k){
+  const old=slot.go;slot.set(k);
+  const next=outputs(k)[0];
+  if(old&&old!==k&&next&&!next.go)next.set(old);
+}
+function addBlock(type,where){
+  if(Object.keys(cfg.actions).length>=100){toast('A bot can have up to 100 blocks');return}
+  const at=where||(()=>{const e=endOf(sel);return {from:e.from,i:sel===e.from?e.i:0,end:e}})();
+  const slot=at.end||slotAt(at.from,at.i);if(!slot){toast('That block has nothing after it');return}
+  const k=blank(type);splice(slot,k);adding=null;sel='a:'+k;here=k;multi.clear();picked=null;touch();draw();
+  $('b-body').querySelector('.fnode.on,.step.on')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+}
+function palette(){
+  const c=box(el('h3','➕ Add a block'),el('p','Each block does one thing.','dim'));c.classList.add('palette');
+  [...new Set(Object.values(KINDS).map(v=>v[2]))].forEach(group=>{
+    const grid=el('div','','grid');
+    Object.entries(KINDS).filter(([,v])=>v[2]===group).forEach(([type,[icon_,title,,colour]])=>{
+      const b=button(`${icon_} ${title}`,()=>addBlock(type,adding==='end'?null:adding));b.style.borderLeft='5px solid '+colour;grid.append(b)});
+    c.append(el('b',group),grid);
+  });
+  c.append(button('Close',()=>{adding=null;draw()}));
+  return c;
+}
+function removeBlock(k){
+  if(!cfg.actions[k])return;
+  const next=outputs(k).map(o=>o.go).find(go=>go&&go!==k)||'',to=go=>go===k?next:go;
+  // join what came before to what came after
+  if(cfg.start===k)cfg.start=next;
+  [...cfg.commands,...cfg.triggers,...everyButton()].forEach(x=>{if(x.go===k)x.go=next});
+  Object.entries(cfg.actions).forEach(([own,a])=>{if(own!==k)relink(a,go=>to(go)===own?'':to(go))});
+  delete cfg.actions[k];delete cfg.pos['a:'+k];delete cfg.pos['d:'+k];
+}
+
+// turn a block that does many things into a chain with one thing each
+function split(k){
+  const a=cfg.actions[k];if(!a||a.type)return;
+  const steps_=a.do||[],halt=steps_.some(d=>d.type==='stop'),pieces=[];
+  const piece=(type,more)=>pieces.push({type,name:'',text:'',buttons:[],wait:0,...more});
+  const branching=a.rules?.length||a.else;
+  if(branching)piece('if',{rules:a.rules||[],...(a.else?{else:a.else}:{})});
+  // with an “otherwise”, the block's own message could never be reached
+  if(!a.else){
+    if(a.change?.value)piece('change',{change:a.change});
+    steps_.filter(d=>!['pin','stop'].includes(d.type)).forEach(d=>piece(d.type,{do:[d]}));
+    const notify=a.notify&&['notify',{notify:a.notify}];
+    if(a.ask&&!halt&&notify)piece(...notify);
+    if(a.text||a.media||(a.ask&&!halt))piece(a.ask&&!halt?'ask':a.text?'send':'media',{text:a.text,buttons:a.buttons,...(a.media?{media:a.media}:{}),...(a.menu?{menu:a.menu}:{}),...(a.ask&&!halt?{ask:a.ask}:{})});
+    else if(a.menu)piece('menu',{menu:a.menu});
+    if(steps_.some(d=>d.type==='pin'))piece('pin',{do:[{type:'pin'}]});
+    if(!(a.ask&&!halt)&&notify)piece(...notify);
+    if(a.next?.delay>0&&!a.ask&&!halt)piece('wait',{delay:Number(a.next.delay)});
+    if(halt)piece('stop',{do:[{type:'stop'}]});
+  }
+  if(!pieces.length)piece('send',{text:'Write your message'});
+  if(Object.keys(cfg.actions).length+pieces.length-1>100){toast('A bot can have up to 100 blocks');return false}
+  const keys=pieces.map((p,i)=>i?uid():k);
+  // the block people already link to keeps the old name; the waiting time goes on the first thing that acts
+  pieces.forEach((p,i)=>p.name=i?`${KINDS[p.type][1]} · ${a.name}`.slice(0,40):a.name);
+  const acting=pieces.find(p=>p.type!=='if');if(acting)acting.wait=a.wait||0;
+  if(a.note)pieces[0].note=a.note;
+  pieces.forEach((p,i)=>{
+    const after=keys[i+1],last=i===pieces.length-1;
+    if(p.type==='if'){if(!last)p.else=after}
+    else if(!p.ask){
+      const go=last?(halt?'':a.next?.go):after;
+      if(go)p.next={delay:0,go};
+    }
+    cfg.actions[keys[i]]=p;
+  });
+}
+const oldBlocks=()=>Object.keys(cfg.actions).filter(k=>!cfg.actions[k].type);
+
+// ---------- the list of workflows ----------
+function flowList(body){
+  const all_=flows(),used=new Set(all_.flatMap(f=>reach(f.get())));
+  const fresh=(key,make)=>{make();touch();openIt(key())};
+  const bar=el('div','','toolbar');
+  bar.append(button('+ Command',()=>fresh(()=>'c:'+(cfg.commands.length-1),()=>cfg.commands.push({command:'',desc:'',go:''}))),
+    button('+ Button',()=>{let at;fresh(()=>at,()=>{cfg.menu.push([{text:newName(),go:''}]);at=`b:main:${cfg.menu.length-1}:0`})}),
+    button('+ Trigger',()=>{const id=uid();fresh(()=>'t:'+id,()=>cfg.triggers.push({id,type:'keyword',word:'',go:''}))}),
+    button('🚀 Publish',()=>$('b-save').click(),'go'));
+  body.append(el('p','Every command, button and trigger has its own workflow. Tap one to build it.','dim'),bar);
+  if(oldBlocks().length){
+    const c=box(el('b',`🧩 ${oldBlocks().length} block(s) do several things at once`),el('p','Split them so each block does one thing. Your bot keeps working the same way, and nothing changes for people until you publish.','dim'),
+      button('✂ Split into single blocks',()=>{oldBlocks().forEach(split);touch();draw();toast('Done. Every block now does one thing.')},'go'));
+    body.append(c);
+  }
+  const search=node('input','','',{type:'search',value:hunting,placeholder:'🔍 Find a command, button or block',dir:'auto',className:'find',oninput:e=>{hunting=e.target.value;filter()}});
+  body.append(search);
+  const cards=[];
+  ['Commands','Menu buttons','Buttons under messages','Triggers'].forEach(group=>{
+    const mine=all_.filter(f=>f.group===group);if(!mine.length)return;
+    const sec=el('div','','steps flowlist');sec.append(el('h3',group));
+    mine.forEach(f=>{
+      const keys=reach(f.get()),card=el('button','','step flowcard');card.type='button';card.dataset.key=f.key;card.style.setProperty('--c',f.colour);card.onclick=()=>openIt(f.key);
+      const chain=el('small',keys.length?keys.slice(0,6).map(k=>look(cfg.actions[k])[0]).join(' → ')+(keys.length>6?' …':'')+` · ${keys.length} block${keys.length>1?'s':''}`:'⚠ Empty, tap to add blocks');
+      card.append(el('b',`${f.icon} ${f.title}`),el('small',f.note),chain);
+      card.dataset.text=[f.title,f.note,...keys.flatMap(k=>[cfg.actions[k].name,cfg.actions[k].text,cfg.actions[k].note])].join(' ').toLowerCase();
+      sec.append(card);cards.push(card);
+    });
+    body.append(sec);
+  });
+  const loose=Object.keys(cfg.actions).filter(k=>!used.has(k));
+  if(loose.length){
+    const c=box(el('b',`Unused blocks (${loose.length})`),el('p','No command, button or trigger reaches these.','dim'));
+    loose.slice(0,20).forEach(k=>c.append(el('div',`${look(cfg.actions[k])[0]} ${cfg.actions[k].name}`,'item')));
+    c.append(twice('🗑 Delete unused blocks',()=>{loose.forEach(removeBlock);touch();draw()}));
+    body.append(c);
+  }
+  const filter=()=>cards.forEach(c=>c.hidden=!c.dataset.text.includes(hunting.trim().toLowerCase()));
+  filter();
+}
+
+// ---------- settings of the start of a workflow ----------
+function rootPanel(f){
+  const out=el('div');
+  const gone=fn=>{fn();openFlow=null;sel=null;cfg.pos={v2:[0,0],...Object.fromEntries(Object.entries(cfg.pos).filter(([k])=>k.startsWith('d:')))};touch();draw()};
+  if(f.key==='start')out.append(el('h3','▶ /start'),el('p','These blocks run when someone starts the bot.','dim'));
+  else if(f.command){
+    const c=f.command;
+    out.append(el('h3','⌨ Command'),field('Command (English, without /)',input(c.command,v=>c.command=v,{autocapitalize:'none'})),
+      field('Description in the command list',input(c.desc,v=>c.desc=v,{dir:'auto'})),button('Delete command',()=>gone(()=>cfg.commands.splice(cfg.commands.indexOf(c),1)),'danger'));
+  }else if(f.key_){
+    const b=f.key_,colours=el('div','','colours');
+    [['','Default'],['primary','Blue'],['success','Green'],['danger','Red']].forEach(([v,t])=>colours.append(button(t,()=>{if(v)b.style=v;else delete b.style;touch();draw()},'s-'+(v||'none')+((b.style||'')===v?' chosen':''))));
+    out.append(el('h3','🔘 Button'),field('Button name',input(b.text,v=>b.text=v,{dir:'auto'})),field('Colour',colours),
+      el('p','Move or arrange buttons in the Chat tab.','dim'),
+      button('Delete button',()=>gone(()=>{const rows=f.rows,row=rows.find(r=>r.includes(b));row.splice(row.indexOf(b),1);if(!row.length)rows.splice(rows.indexOf(row),1)}),'danger'));
+  }else{
+    const t=f.trigger;
+    out.append(el('h3','⚡ Trigger'),field('Runs when',select(Object.entries(TRIGGERS).map(([k,v])=>[k,v[0]+' '+v[1]]),t.type,v=>{t.type=v;draw()})));
+    if(t.type==='keyword')out.append(field('The message contains',input(t.word,v=>t.word=v,{dir:'auto'})));
+    if(t.type==='join'||t.type==='leave')out.append(el('p','Make the bot an admin of the group or channel. In a group the message is posted there; for a channel it goes to the person, only if they already started the bot.','dim'));
+    if(t.type==='schedule')out.append(field('How often',select([['every','Every few minutes'],['at','Once a day']],t.at?'at':'every',v=>{if(v==='at'){t.at='09:00';delete t.every}else{delete t.at;t.every=60}draw()})),
+      t.at?field('Time (the server’s clock)',input(t.at,v=>t.at=v,{type:'time'})):field('Minutes (5 or more)',input(t.every||60,v=>t.every=v,{type:'number',min:5})),
+      el('p','Runs for everyone who started the bot.','dim'));
+    if(t.type==='webhook'){
+      const url=location.origin+hook;
+      out.append(el('p','Another website or app calls this secret address with a POST request. Keep it private.','dim'),el('code',url,'hook'),
+        button('📋 Copy address',()=>{navigator.clipboard?navigator.clipboard.writeText(url).then(()=>toast('Copied'),()=>toast('Press and hold the address to copy')):toast('Press and hold the address to copy')}),
+        el('p','Optional JSON: {"user_id": 123, "text": "Paid"}. Without user_id it runs for everyone. Use {hook} in a message to show the text.','dim'));
+    }
+    out.append(button('Delete trigger',()=>gone(()=>cfg.triggers=cfg.triggers.filter(x=>x!==t)),'danger'));
+  }
+  const first=f.get();
+  out.append(field('The first block',linkPick(cfg.actions[first]?first:'',v=>f.set(v))));
+  return out;
+}
+// connect to a block that already exists
+const linkPick=(value,set,self)=>select([['','Nothing'],...messages().slice(1).filter(([k])=>k!==self)],value||'',v=>{set(v);draw()});
+
+// ---------- settings of one block: only what that block does ----------
+function textField(a,label){
+  const seen_=preview(a),text=node('textarea','','',{value:a.text,dir:'auto',rows:3,oninput:e=>{a.text=e.target.value;touch();seen_.show()}});
+  const wrap=el('div','','rules');
+  const insert_=v=>{text.setRangeText(`{${v}}`,text.selectionStart,text.selectionEnd,'end');text.oninput({target:text});text.focus()};
+  const chips=el('div','','menus');['name','id',...cfg.values.map(v=>v.name)].forEach(v=>chips.append(button('+'+v,()=>insert_(v))));
+  wrap.append(field(label,text),chips,seen_);return wrap;
+}
+const media_=a=>attach(a.media,m=>{if(m)a.media=m;else delete a.media;touch();draw()});
+function blockPanel(k){
+  const a=cfg.actions[k],out=el('div'),[icon_,title]=look(a),t=a.type;
+  out.append(el('h3',`${icon_} ${title}`));
+  if(!t){
+    out.append(el('p','This block does several things. Split it to edit each on its own.','dim'),button('✂ Split into single blocks',()=>{split(k);touch();draw()},'go'),
+      field('Text it sends',node('textarea','','',{value:a.text,dir:'auto',rows:3,oninput:e=>{a.text=e.target.value;touch()}})),actions_(a),after(a,k),conditions(a,k));
+  }
+  if(t==='send'||t==='media'){
+    out.append(textField(a,t==='media'?'Caption (optional)':'Text it sends'),media_(a),el('b','Buttons under it'),keys(a.buttons,true));
+    a.buttons.forEach((row,r)=>row.forEach((b,c)=>{if(b.go!==undefined)out.append(button(`🧱 Workflow of “${b.text}” ➜`,()=>openIt(`i:${k}:${r}:${c}`)))}));
+  }
+  if(t==='ask')out.append(textField(a,'The question'),media_(a),after(a,k));
+  if(t==='send'||t==='media'||t==='ask')out.append(field('Keyboard under the chat',select([['','Keep the current menu'],...menuNames()],a.menu||'',v=>{if(v)a.menu=v;else delete a.menu;draw()})));
+  if(t==='menu')out.append(field('Which menu',select([...menuNames(),['+','➕ A new menu']],a.menu||'main',v=>{a.menu=v==='+'?addMenu():v;menuView=a.menu;draw()})),
+    el('p','Arrange its buttons in the Chat tab.','dim'));
+  if(t==='if')out.append(conditions(a,k));
+  if(t==='random'){const rule=a.rules[0].tests[0];out.append(field('Chance of the first path (%)',input(rule.num,v=>rule.num=v,{type:'number',min:1,max:99})))}
+  if(t==='wait')out.append(field('Seconds (0 to 60)',input(a.delay,v=>a.delay=v,{type:'number',min:0,max:60})));
+  if(t==='change'){
+    const c=a.change||(a.change={value:cfg.values[0]?.name||'',op:'+',num:1}),row=el('div','','row');
+    row.append(select(cfg.values.map(v=>[v.name,v.name]),c.value,v=>c.value=v),select([['+','+ add'],['-','− take'],['*','× multiply'],['/','÷ divide'],['=','= set to']],c.op,v=>c.op=v),input(c.num,v=>c.num=v,{type:'number',step:'any'}));
+    out.append(row,el('p','“Take” stops here with a warning when the person does not have enough. Add more names in the Values tab.','dim'));
+  }
+  if(DO_KINDS.includes(t)&&t!=='pin'&&t!=='delete'&&t!=='stop')out.append(actions_(a,true));
+  if(t==='notify')out.append(field('What the Admin-Bot tells you',input(a.notify,v=>a.notify=v,{placeholder:'New order: {answer}',dir:'auto'})));
+  if(['send','media','ask','change'].includes(t)||a.wait>0)out.append(field('Hours before the same person can use it again (0 = no limit)',input(a.wait,v=>a.wait=v,{type:'number',min:0,step:'any'})));
+  // where it goes next
+  if(t&&t!=='if')outputs(k).forEach(o=>{if(t==='ask'||(t==='random'))return;out.append(field('Then',linkPick(o.go,o.set,k)))});
+  out.append(field('Note to yourself',input(a.note,v=>a.note=v,{dir:'auto',placeholder:'What is this block for?'})));
+  const row=el('div','','row');
+  row.append(button('⧉ Duplicate',()=>duplicate(['a:'+k])),button('📋 Copy',()=>copy(['a:'+k])),
+    button('🗑 Delete block',()=>{removeBlock(k);sel=here=null;picked=null;touch();draw()},'danger'));
+  out.append(row);
+  return out;
+}
+function inspector(){
+  const panel=el('div','','phone inspect'),body=el('div','','tg-chat');panel.append(body);
+  const k=sel?.slice(2);
+  if(sel==='r')body.append(rootPanel(current()));
+  else if(sel?.startsWith('a:')&&cfg.actions[k])body.append(blockPanel(k));
+  else{sel=null;body.append(el('p','Tap a block to edit it. “+ Add block” puts a new one after the block you picked. Drag the dot under a block onto another one to connect them.','dim'))}
+  return panel;
+}
+
 // join two nodes by dragging from the dot under one onto the other
 function connect(from,to,at){
   let key=to?.startsWith('a:')?to.slice(2):null;
-  if(!to){
-    key=newMessage('Step '+(Object.keys(cfg.actions).length+1),'Write this step');
-    cfg.pos['a:'+key]=[Math.max(0,Math.round(at[0]-W/2)),Math.max(0,Math.round(at[1]))];
-  }
-  if(from.startsWith('a:')){
-    const a=cfg.actions[from.slice(2)];
-    if(to?.startsWith('m:'))a.menu=to.slice(2);
-    else if(key===from.slice(2))return;
-    else if(a.ask)a.ask.go=key;else a.next={delay:0,go:key};
-  }else if(!key)return;
-  else if(from.startsWith('t:'))cfg.triggers.find(t=>t.id===from.slice(2)).go=key;
-  else if(from==='s')cfg.start=key;
-  else if(from.startsWith('c:'))cfg.commands[+from.slice(2)].go=key;
-  else rowsOf(from.slice(2)).push([{text:newName(),go:key}]);
-  sel=to?from:'a:'+key;if(sel.startsWith('a:'))here=sel.slice(2);touch();draw();
+  if((to&&!key)||from==='a:'+key)return;
+  // a block with several ways out fills the first empty one
+  let slot;
+  if(from==='r')slot={go:current().get(),set:current().set};
+  else{const outs=outputs(from.slice(2));slot=outs.find(o=>!o.go)||outs[0]}
+  if(!slot)return;
+  if(!key){key=blank('send');cfg.pos['a:'+key]=cfg.pos['d:'+key]=[Math.max(0,Math.round(at[0]-W/2)),Math.max(0,Math.round(at[1]))];splice(slot,key);sel='a:'+key}
+  else{slot.set(key);sel=from}
+  if(sel.startsWith('a:'))here=sel.slice(2);touch();draw();
 }
 
 function canvas(){
@@ -589,8 +876,8 @@ function canvas(){
           const c=world.querySelector(`[data-id="${id}"]`);if(c){c.style.left=cfg.pos[id][0]+'px';c.style.top=cfg.pos[id][1]+'px'}});
         wires();
       },()=>{
-        if(moved){touch();draw();return}
-        if(add){if(!multi.size&&sel&&sel!==n.id)multi.add(sel);multi.has(n.id)?multi.delete(n.id):multi.add(n.id);sel=null;picked=null;draw();return}
+        if(moved){group.forEach(id=>{if(id[0]==='a')cfg.pos['d:'+id.slice(2)]=[...cfg.pos[id]]});touch();draw();return}
+        if(add&&n.id!=='r'){if(!multi.size&&sel!=='r'&&sel&&sel!==n.id)multi.add(sel);multi.has(n.id)?multi.delete(n.id):multi.add(n.id);sel=null;picked=null;draw();return}
         multi.clear();sel=n.id;picked=null;if(n.id.startsWith('a:'))here=n.id.slice(2);draw();
         $('b-body').querySelector('.inspect')?.scrollIntoView({block:'nearest',behavior:'smooth'});
       });
@@ -610,59 +897,8 @@ function canvas(){
   sizer.append(world);view_.append(sizer);return view_;
 }
 
-// the settings of the node that was tapped
-function inspector(){
-  const panel=el('div','','phone inspect'),body=el('div','','tg-chat');panel.append(body);
-  if(!sel){body.append(el('p','Tap a block to edit it. Drag blocks to arrange them. Drag the dot under a block onto another one to connect them, or onto empty space to make a new step.','dim'));return panel}
-  const [type,id]=[sel[0],sel.slice(2)];
-  const sends=(value,set)=>select([...messages(),['+','➕ A new message']],value,v=>{set(v==='+'?newMessage('Step '+(Object.keys(cfg.actions).length+1),'Write this step'):v);draw()});
-  if(type==='s')body.append(el('h3','▶ /start'),field('It sends',sends(cfg.start,v=>cfg.start=v)));
-  else if(type==='c'&&cfg.commands[id]){
-    const c=cfg.commands[id];
-    body.append(el('h3','⌨ Command'),field('Command (English, without /)',input(c.command,v=>c.command=v,{autocapitalize:'none'})),
-      field('Description in the command list',input(c.desc,v=>c.desc=v,{dir:'auto'})),field('It sends',sends(c.go,v=>c.go=v)),
-      button('Delete command',()=>{cfg.commands.splice(+id,1);Object.keys(cfg.pos).forEach(k=>{if(k.startsWith('c:'))delete cfg.pos[k]});sel=null;touch();draw()},'danger'));
-  }else if(type==='t'&&cfg.triggers.some(t=>t.id===id)){
-    const t=cfg.triggers.find(x=>x.id===id);
-    body.append(el('h3','⚡ Trigger'),field('Runs when',select(Object.entries(TRIGGERS).map(([k,v])=>[k,v[0]+' '+v[1]]),t.type,v=>{t.type=v;draw()})));
-    if(t.type==='keyword')body.append(field('The message contains',input(t.word,v=>t.word=v,{dir:'auto'})));
-    if(t.type==='join'||t.type==='leave')body.append(el('p','Make the bot an admin of the group or channel. In a group the message is posted there; for a channel it goes to the person, only if they already started the bot.','dim'));
-    if(t.type==='schedule'){
-      body.append(field('How often',select([['every','Every few minutes'],['at','Once a day']],t.at?'at':'every',v=>{if(v==='at'){t.at='09:00';delete t.every}else{delete t.at;t.every=60}draw()})),
-        t.at?field('Time (the server’s clock)',input(t.at,v=>t.at=v,{type:'time'})):field('Minutes (5 or more)',input(t.every||60,v=>t.every=v,{type:'number',min:5})),
-        el('p','Runs for everyone who started the bot.','dim'));
-    }
-    if(t.type==='webhook'){
-      const url=location.origin+hook;
-      body.append(el('p','Another website or app calls this secret address with a POST request. Keep it private.','dim'),el('code',url,'hook'),
-        button('📋 Copy address',()=>{navigator.clipboard?navigator.clipboard.writeText(url).then(()=>toast('Copied'),()=>toast('Press and hold the address to copy')):toast('Press and hold the address to copy')}),
-        el('p','Optional JSON: {"user_id": 123, "text": "Paid"}. Without user_id it runs for everyone. Use {hook} in a message to show the text.','dim'));
-    }
-    body.append(field('It runs',choose(t.go,v=>t.go=v,'Choose a block')),
-      button('Delete trigger',()=>{cfg.triggers=cfg.triggers.filter(x=>x!==t);delete cfg.pos[sel];sel=null;touch();draw()},'danger'));
-  }else if(type==='m'&&(id==='main'||cfg.menus[id])){
-    body.append(el('h3','▦ Menu'));
-    if(id!=='main')body.append(field('Menu name (only you see it)',input(cfg.menus[id].name,v=>cfg.menus[id].name=v,{dir:'auto'})));
-    body.append(el('p','Tap a button to change what it does.','dim'),keys(rowsOf(id),false));
-    if(id!=='main')body.append(button('Delete this menu',()=>{
-      delete cfg.menus[id];Object.values(cfg.actions).forEach(a=>{if(a.menu===id)delete a.menu});sel=null;picked=null;touch();draw()},'danger'));
-  }else if(type==='a'&&cfg.actions[id]){
-    const a=cfg.actions[id];
-    const seen_=preview(a),text=node('textarea','','',{value:a.text,dir:'auto',rows:3,oninput:e=>{a.text=e.target.value;touch();seen_.show()}});
-    body.append(el('h3','💬 Block'),field('Block name (only you see it)',input(a.name,v=>a.name=v,{dir:'auto'})),
-      field('Description (a note to yourself)',input(a.note,v=>a.note=v,{dir:'auto',placeholder:'What is this block for?'})),
-      field('Text it sends',text),seen_,attach(a.media,m=>{if(m)a.media=m;else delete a.media;touch();draw()}),
-      el('b','Buttons under it'),keys(a.buttons,true),actions_(a),after(a,id),conditions(a,id));
-    const row=el('div','','row');
-    row.append(button('⧉ Duplicate',()=>duplicate(['a:'+id])),button('📋 Copy',()=>copy(['a:'+id])),button('✏️ All settings in chat',()=>{here=id;tab='chat';picked=null;draw()},'go'),
-      button('Delete block',()=>{removeMessage(id);sel=here=null;picked=null;touch();draw()},'danger'));
-    body.append(row);
-  }else{sel=null;return inspector()}
-  return panel;
-}
-
 // ---------- working with several blocks ----------
-const chosen=()=>multi.size?[...multi]:sel?[sel]:[];
+const chosen=()=>(multi.size?[...multi]:sel?[sel]:[]).filter(id=>id.startsWith('a:'));
 const blocks=ids=>ids.filter(id=>id.startsWith('a:')&&cfg.actions[id.slice(2)]).map(id=>id.slice(2));
 const clone=x=>JSON.parse(JSON.stringify(x));
 let clip=null;
@@ -685,7 +921,7 @@ function insert(data,dx,dy){
   multi.clear();
   old.forEach(k=>{
     const a=clone(data.actions[k]);
-    relink(a,go=>map[go]||(cfg.actions[go]?go:''));
+    relink(a,go=>map[go]||'');
     if(a.menu&&a.menu!=='main'&&!cfg.menus[a.menu])delete a.menu;
     const uses=[a.change?.value,...(a.rules||[]).flatMap(r=>(r.tests||[]).map(t=>t.value))];
     data.values.forEach(v=>{if(uses.includes(v.name)&&!cfg.values.some(x=>x.name===v.name))cfg.values.push(clone(v))});
@@ -693,11 +929,26 @@ function insert(data,dx,dy){
     cfg.actions[map[k]]=a;cfg.pos['a:'+map[k]]=[Math.max(0,data.pos[k][0]+dx),Math.max(0,data.pos[k][1]+dy)];
     multi.add('a:'+map[k]);
   });
+  if(current()){
+    const keys=old.map(k=>map[k]),target=new Set(keys.flatMap(k=>outputs(k).map(o=>o.go)));
+    const first=keys.find(k=>!target.has(k))||keys[0];
+    let at=sel&&sel!=='r'&&!keys.includes(sel.slice(2))&&cfg.actions[sel.slice(2)]?sel:null;
+    const slot=endOf(at);if(slot?.set&&!keys.includes(slot.go))slot.set(first);
+  }
   if(old.length===1){sel=[...multi][0];here=sel.slice(2);multi.clear()}else sel=null;
   picked=null;touch();draw();
 }
 function duplicate(ids){
-  if(!blocks(ids).length){toast('Choose a block to duplicate');return}
+  const keys=blocks(ids);
+  if(!keys.length){toast('Choose a block to duplicate');return}
+  // one block: the copy runs right after the original
+  if(keys.length===1&&current()){
+    if(Object.keys(cfg.actions).length>=100){toast('A bot can have up to 100 blocks');return}
+    const from=outputs(keys[0]).length?'a:'+keys[0]:null,k=uid(),a=clone(cfg.actions[keys[0]]);
+    relink(a,()=>'');a.name=(a.name+' copy').slice(0,40);cfg.actions[k]=a;
+    if(from)splice(slotAt(from,0),k);
+    sel='a:'+k;here=k;multi.clear();picked=null;touch();draw();return;
+  }
   insert(pack(ids),36,36);
 }
 function paste(){
@@ -711,20 +962,12 @@ function paste(){
 function branch(){
   const {edges}=graph(),queue=chosen();
   if(!queue.length){toast('Tap the first block of the section, then press this');return}
-  for(let i=0;i<queue.length;i++)edges.forEach(e=>{if(e.from===queue[i]&&e.to.startsWith('a:')&&!queue.includes(e.to))queue.push(e.to)});
+  for(let i=0;i<queue.length;i++)edges.forEach(e=>{if(e.from===queue[i]&&!queue.includes(e.to))queue.push(e.to)});
   multi.clear();queue.forEach(id=>multi.add(id));sel=null;picked=null;draw();toast(queue.length+' blocks selected');
 }
 function removeChosen(){
   const ids=chosen();if(!ids.length)return;
-  const commands=ids.filter(i=>i[0]==='c').map(i=>+i.slice(2)).sort((a,b)=>b-a);
-  commands.forEach(i=>cfg.commands.splice(i,1));
-  if(commands.length)Object.keys(cfg.pos).forEach(k=>{if(k.startsWith('c:'))delete cfg.pos[k]});
-  ids.forEach(id=>{
-    const k=id.slice(2);
-    if(id[0]==='a'&&cfg.actions[k])removeMessage(k);
-    if(id[0]==='t'){cfg.triggers=cfg.triggers.filter(t=>t.id!==k);delete cfg.pos[id]}
-    if(id[0]==='m'&&k!=='main'){delete cfg.menus[k];delete cfg.pos[id];Object.values(cfg.actions).forEach(a=>{if(a.menu===k)delete a.menu})}
-  });
+  ids.forEach(id=>removeBlock(id.slice(2)));
   multi.clear();sel=here=null;picked=null;touch();draw();
 }
 function twice(label,fn,cls){const b=button(label,()=>{if(b.textContent!=='Sure?'){b.textContent='Sure?';setTimeout(()=>b.textContent=label,3000);return}fn()},cls);return b}
@@ -772,60 +1015,70 @@ function minimap(f){
 
 // ---------- the step-by-step list, for small screens ----------
 function steps(){
-  const {nodes,edges}=graph(),list=el('div','','steps');
-  const order=nodes.filter(n=>n.id[0]!=='a'&&n.id[0]!=='m').map(n=>n.id).concat('m:main'),seenIds=new Set(order);
-  for(let i=0;i<order.length;i++)edges.filter(e=>e.from===order[i]).forEach(e=>{if(!seenIds.has(e.to)){seenIds.add(e.to);order.push(e.to)}});
-  nodes.forEach(n=>{if(!seenIds.has(n.id))order.push(n.id)});
-  const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
-  order.forEach((id,i)=>{
-    const n=byId[id];if(!n)return;
-    const card=el('div','','step'+(sel===id?' on':'')+(multi.has(id)?' multi':''));card.dataset.id=id;card.style.setProperty('--c',n.colour);
-    const open=button('',()=>{
-      if(selecting){multi.has(id)?multi.delete(id):multi.add(id);sel=null}else{sel=sel===id?null:id;multi.clear();if(sel&&id[0]==='a')here=id.slice(2)}
-      picked=null;draw();if(sel)centre(id);
+  const list=el('div','','steps tree'),f=current(),shown=new Set();
+  const card=(id,icon_,title,sub,colour)=>{
+    const c=el('div','','step'+(sel===id?' on':'')+(multi.has(id)?' multi':''));c.dataset.id=id;c.style.setProperty('--c',colour);
+    const head=button('',()=>{
+      if(selecting&&id!=='r'){multi.has(id)?multi.delete(id):multi.add(id);sel=null}else{sel=sel===id?null:id;multi.clear();if(sel&&id[0]==='a')here=id.slice(2)}
+      picked=null;adding=null;draw();if(sel)centre(id);
     },'head');
-    const a=id[0]==='a'&&cfg.actions[id.slice(2)];
-    open.append(el('b',`${i+1}. ${n.icon} ${n.title}`),el('small',a?[a.note,short(a.text.replace(/\n/g,' '),60)].filter(Boolean).join(' · ')||n.note:n.note));
-    card.append(open);
-    const out=el('div','','goes');
-    edges.filter(e=>e.from===id).forEach(e=>out.append(button(`${e.label?short(e.label,22)+' ':''}→ ${byId[e.to]?.title||''}`,()=>{sel=e.to;multi.clear();picked=null;if(e.to[0]==='a')here=e.to.slice(2);draw();centre(e.to)})));
-    if(out.children.length)card.append(out);
-    if(sel===id)card.append(inspector());
-    list.append(card);
-  });
+    head.append(el('b',`${icon_} ${title}`),el('small',sub));c.append(head);
+    if(sel===id)c.append(inspector());
+    return c;
+  };
+  const plus=(into,from,i,label)=>{
+    const mine=adding&&adding!=='end'&&adding.from===from&&adding.i===i;
+    into.append(button(label,()=>{adding=mine?null:{from,i};draw()},label==='+'?'joint':'plus'));
+    if(mine)into.append(palette());
+  };
+  const chain=(into,from,i,go)=>{
+    if(!go){plus(into,from,i,'+ Add block');return}
+    plus(into,from,i,'+');
+    const a=cfg.actions[go];
+    if(shown.has(go)){into.append(button(`↪ Goes to “${a.name}” above`,()=>{sel='a:'+go;here=go;draw();centre(sel)},'mini'));return}
+    shown.add(go);
+    const [icon_,title,,colour]=look(a);
+    into.append(card('a:'+go,icon_,a.type?title:a.name,a.note||summary(a),colour));
+    const outs=outputs(go),side=(o,n)=>{
+      const branch_=el('div','','branch');branch_.style.borderColor=o.colour;
+      branch_.append(el('small',o.label));chain(branch_,'a:'+go,n,o.go);into.append(branch_);
+    };
+    if(a.ask&&a.type){
+      // the answer carries straight on; the other ways out only show once they lead somewhere
+      const main=outs.findIndex(o=>o.set&&o.label.startsWith('💬'));
+      outs.forEach((o,n)=>{if(n!==main&&o.go)side(o,n)});
+      into.append(el('small',outs[main].label,'dim then'));chain(into,'a:'+go,main,outs[main].go);
+    }else if(outs.length===1&&!outs[0].label)chain(into,'a:'+go,0,outs[0].go);
+    else outs.forEach(side);
+  };
+  list.append(card('r',f.icon,f.title,'Start here',f.colour));
+  chain(list,'r',0,cfg.actions[f.get()]?f.get():'');
   return list;
 }
 
 function flow(body,scrolled){
+  const f=current();
+  if(!f){openFlow=null;flowList(body);return}
   const bar=el('div','','bigbar');
   const kind=el('div','','seg');
-  kind.append(button('📋 Steps',()=>{mode='steps';draw()},mode==='steps'?'on':''),button('🗺 Map',()=>{mode='map';draw()},mode==='map'?'on':''));
-  bar.append(button(big?'✕ Close':'⛶ Full screen',()=>{big=!big;draw()}),kind,button('🚀 Publish',()=>$('b-save').click(),'go'));
+  kind.append(button('📋 Blocks',()=>{mode='steps';draw()},mode==='steps'?'on':''),button('🗺 Map',()=>{mode='map';adding=null;draw()},mode==='map'?'on':''));
+  bar.append(button('← All',()=>{openFlow=null;sel=null;big=false;multi.clear();draw()}),kind,button(big?'✕ Close':'⛶ Full screen',()=>{big=!big;draw()}),button('🚀 Publish',()=>$('b-save').click(),'go'));
+  const head=el('h2',`${f.icon} ${f.title}`,'flowname');
   const tools=el('div','','toolbar');
-  // a new block lands in the part of the canvas that is on screen
-  const spot=()=>{const f=body.querySelector('.flow');if(!f)return null;const at=[Math.round((f.scrollLeft+30)/zoom),Math.round((f.scrollTop+30)/zoom)];
-    while(Object.values(cfg.pos).some(([x,y])=>Math.abs(x-at[0])<W&&Math.abs(y-at[1])<H+16))at[1]+=H+24;
-    return at};
-  const add=(id,at)=>{if(at)cfg.pos[id]=at;sel=id;multi.clear();picked=null;touch();draw();
-    $('b-body').querySelector('.fnode.on,.step.on')?.scrollIntoView({block:'nearest',inline:'nearest'})};
-  tools.append(
-    button('+ Block',()=>{const at=spot(),k=newMessage('Step '+(Object.keys(cfg.actions).length+1),'Write this step');here=k;add('a:'+k,at)}),
-    button('+ Command',()=>{const at=spot();cfg.commands.push({command:'',desc:'',go:''});add('c:'+(cfg.commands.length-1),at)}),
-    button('+ Trigger',()=>{const at=spot(),id=uid();cfg.triggers.push({id,type:'keyword',word:'',go:''});add('t:'+id,at)}),
-    button('+ Menu',()=>{const at=spot();add('m:'+addMenu(),at)}));
+  tools.append(button('➕ Add block',()=>{adding=adding==='end'?null:'end';draw();$('b-body').querySelector('.palette')?.scrollIntoView({block:'nearest',behavior:'smooth'})},'go'),
+    button(selecting?'✓ Selecting':'☑ Select',()=>{selecting=!selecting;if(selecting&&sel&&sel!=='r')multi.add(sel);else if(!selecting)multi.clear();sel=null;draw()},selecting?'go':''),
+    button('⤵ Select branch',branch),button('⧉ Duplicate',()=>duplicate(chosen())),button('📋 Copy',()=>copy(chosen())),button('📥 Paste',paste),
+    twice('🗑 Delete',removeChosen));
   const search=el('div','','row search'),box_=node('input','','',{type:'search',value:found,placeholder:'🔍 Find a block',dir:'auto',
     oninput:e=>{found=e.target.value;nth=0;mark()},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();jump();$('b-body').querySelector('.search input').focus()}}});
   search.append(box_,button('Next',jump));
-  const edit=el('div','','toolbar');
-  edit.append(button(selecting?'✓ Selecting':'☑ Select',()=>{selecting=!selecting;if(selecting&&sel)multi.add(sel);else if(!selecting)multi.clear();sel=null;draw()},selecting?'go':''),
-    button('⤵ Select branch',branch),button('⧉ Duplicate',()=>duplicate(chosen())),button('📋 Copy',()=>copy(chosen())),button('📥 Paste',paste),
-    twice('🗑 Delete',removeChosen));
-  body.append(bar,tools,search,edit);
-  if(multi.size)body.append(el('p',`${multi.size} selected. Drag one of them to move them all.`,'dim'));
+  body.append(bar,head,tools,search);
+  if(adding==='end')body.append(palette());
+  if(multi.size)body.append(el('p',`${multi.size} selected.`,'dim'));
   if(mode==='steps'){body.append(steps());mark();return}
   const zoomer=el('div','','toolbar');
   zoomer.append(button('−',()=>setZoom(zoom-.15)),button(Math.round(zoom*100)+'%',()=>setZoom(1)),button('+',()=>setZoom(zoom+.15)),button('⤢ Fit',fit),
-    button('Tidy up',()=>{cfg.pos={};touch();draw()}));
+    button('Tidy up',()=>{graph().nodes.forEach(n=>{delete cfg.pos[n.id];delete cfg.pos['d:'+n.id.slice(2)]});touch();draw()}));
   const stage=el('div','','stage'),view_=canvas();
   stage.append(view_,minimap(view_));
   body.append(zoomer,stage,inspector(),el('p','Keyboard: Ctrl+C copy, Ctrl+V paste, Ctrl+D duplicate, Ctrl+A select all, Delete remove, arrows move, + − zoom, 0 fit, / search, Shift+click select more.','dim'));
@@ -833,13 +1086,13 @@ function flow(body,scrolled){
   mark();
 }
 document.addEventListener('keydown',e=>{
-  if(view.hidden||!cfg||tab!=='flow'||e.target.closest('input,textarea,select'))return;
+  if(view.hidden||!cfg||tab!=='flow'||!openFlow||e.target.closest('input,textarea,select'))return;
   const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
   const moves={arrowleft:[-10,0],arrowright:[10,0],arrowup:[0,-10],arrowdown:[0,10]};
   if(ctrl&&key==='c'&&blocks(chosen()).length)copy(chosen());
   else if(ctrl&&key==='v')paste();
   else if(ctrl&&key==='d')duplicate(chosen());
-  else if(ctrl&&key==='a'){multi.clear();graph().nodes.forEach(n=>multi.add(n.id));sel=null;draw()}
+  else if(ctrl&&key==='a'){multi.clear();graph().nodes.forEach(n=>n.id!=='r'&&multi.add(n.id));sel=null;draw()}
   else if(ctrl&&key==='s')saveDraft();
   else if(ctrl)return;
   else if(key==='delete'||key==='backspace'){const n=chosen().length;if(!n||(n>1&&!confirm(`Delete ${n} blocks?`)))return;removeChosen()}
@@ -939,8 +1192,8 @@ function studio(body){
     if(test.step>=0)row.append(button('Next ▶',()=>{test.step=Math.min(test.trace.length-1,test.step+1);draw()}),button('Show all',()=>{test.step=-1;draw()}));
     row.append(button('🗺 Show on map',()=>{
       multi.clear();(test.step<0?test.trace:[test.trace[test.step]]).forEach(t=>{if(cfg.actions[t.key])multi.add('a:'+t.key)});
-      tab='flow';mode='map';sel=null;draw();centre([...multi][0]);
-    }),button('Open block',()=>{const t=test.trace[test.step<0?test.trace.length-1:test.step];if(!cfg.actions[t.key])return;tab='flow';multi.clear();sel='a:'+t.key;here=t.key;draw();centre(sel)}));
+      showBlock(t_=>{mode='map';(test.step<0?test.trace:[test.trace[test.step]]).forEach(t=>{if(cfg.actions[t.key])multi.add('a:'+t.key)})},test.trace[Math.max(0,test.step)].key);
+    }),button('Open block',()=>{const t=test.trace[test.step<0?test.trace.length-1:test.step];if(!cfg.actions[t.key])return;showBlock(()=>{sel='a:'+t.key;here=t.key},t.key)}));
     path.append(row);
     const t=test.trace[test.step];
     if(t&&cfg.actions[t.key])path.append(preview(cfg.actions[t.key]));
