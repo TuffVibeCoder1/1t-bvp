@@ -11,3 +11,4 @@ bin/
 proxy.json
 proxy.log
 builder.json
+groups.json

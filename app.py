@@ -225,6 +225,11 @@ def poll(bot_id):
             if bot.get("paused"):  # read and drop, so nothing floods out on resume
                 continue
             try:
+                if groups.handle(bot_id, u):
+                    continue
+            except Exception as e:
+                log.error("%s: Groups: %s", bot["name"], e)
+            try:
                 if builder.handle(bot_id, u):
                     continue
             except Exception as e:  # one bad message must not stop the bot
@@ -465,6 +470,7 @@ def action():
                 bots.pop(d["bot"], None)
                 save(BOTS, bots)
             builder.forget(d["bot"])
+            groups.forget(d["bot"])
         elif kind == "connect":
             c = tg(token, "getChat", chat_id=chat)
             with lock:
@@ -585,6 +591,8 @@ import terminal
 terminal.init(sys.modules[__name__])
 import builder
 builder.init(sys.modules[__name__])
+import groups
+groups.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
