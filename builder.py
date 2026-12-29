@@ -795,7 +795,8 @@ def hook(bot_id, secret):
     if time.time() - saved.get("hooked", 0) < 2:
         return jsonify(error="Too many calls"), 429
     saved["hooked"] = time.time()
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
     ids = [str(body["user_id"])] if "user_id" in body else list(saved["users"])
     extra = {"hook": str(body.get("text", ""))[:500]}
     for t in saved["config"].get("triggers", []):

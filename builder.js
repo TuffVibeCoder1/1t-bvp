@@ -43,7 +43,7 @@ const newMessage=(name,text)=>{const k=uid();cfg.actions[k]={name,text,buttons:[
 function attach(current,set){
   const wrap=el('div','','tg-file');
   if(current){wrap.append(el('span','📎 '+current.name),button('✕ Remove',()=>set(null)));return wrap}
-  const label=el('label','📎 Add photo, song or video'),file=node('input','','',{type:'file',accept:'image/*,video/*,.mp3,.m4a,.ogg',hidden:true});
+  const label=el('label','📎 Add photo, song, video or file'),file=node('input','','',{type:'file',accept:'image/*,video/*,.mp3,.m4a,.ogg,.pdf,.zip,.txt,.docx,.xlsx,.csv',hidden:true});
   file.onchange=async()=>{
     const form=new FormData();form.append('file',file.files[0]);toast('Uploading…');
     let d;
@@ -96,7 +96,7 @@ function samples(){
   const w={name:'John',user_name:'John',username:'john',id:'123456789',user_id:'123456789',invites:3,random:57,answer:'Hello',
     date:new Date().toISOString().slice(0,10),time:'12:30',link:'https://t.me/'+botName.replace('@','')+'?start=ref123',hook:'New payment'};
   Object.values(cfg.actions).forEach(a=>{
-    if(a.ask)w[a.ask.save]=a.ask.choices?.split(',')[0].trim()||SAMPLES[a.ask.type||'text'];
+    if(a.ask)w[a.ask.save]=a.ask.choices?.split(',')[0].trim()||((a.ask.type||'text')==='text'&&a.ask.save.includes('name')?'John Smith':SAMPLES[a.ask.type||'text']);
     (a.do||[]).forEach(d=>{if(d.type==='http')w[d.save||'response']='(server answer)';if(d.type==='set')w[d.name]=d.value})});
   cfg.values.forEach(v=>w[v.name]=Number(v.start)||150);
   return w;
