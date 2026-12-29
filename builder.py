@@ -3,7 +3,7 @@ import datetime, hmac, json, math, random, re, secrets, threading, time, uuid
 from pathlib import Path
 
 import extras, logic
-from flask import jsonify, request
+from flask import jsonify, request, session
 
 core = data = None
 MAX_USERS = 10000
@@ -58,12 +58,35 @@ def tg(token, method, files=None, **params):
     return {"message_id": len(sim.out)}
 
 
+# The Workflow tab is unfinished, so only the panel's makers open it. This keeps curious
+# users out; it cannot stop someone who owns the server, who can change any of this code.
+ADMINS = "scrypt:32768:8:1$dZiDaq5YOJmTFgI5$b2d69108ce1a318d6ff35e485f41b11c192146fd797b0d3c9c3676544d57420cf46422bd9bdf265871d7e1fdb44fd81e9a1330626ec998b47ff361486c6988f2"
+
+
+def unlock():
+    import account
+    from werkzeug.security import check_password_hash
+    d = request.get_json(silent=True) or {}
+    if d.get("lock"):
+        session.pop("dev", None)
+    elif account.locked("workflow"):
+        return jsonify(error="Too many wrong passwords. Wait 15 minutes."), 429
+    elif not check_password_hash(ADMINS, str(d.get("password", ""))[:100]):
+        account.failed("workflow")
+        return jsonify(error="Wrong password"), 403
+    else:
+        account.failures.pop("workflow", None)
+        session["dev"] = True
+    return jsonify(ok=True)
+
+
 def init(c):
     global core, data, FILE
     core = c
     FILE = c.BASE / "builder.json"
     data = c.load(FILE, {})
     c.app.add_url_rule("/api/builder", view_func=api, methods=["GET", "POST"])
+    c.app.add_url_rule("/api/builder/unlock", view_func=unlock, methods=["POST"])
     c.app.add_url_rule("/api/builder/media", view_func=upload, methods=["POST"])
     c.app.add_url_rule("/hook/<bot_id>/<secret>", view_func=hook, methods=["POST"])
     threading.Thread(target=clock, daemon=True).start()
@@ -905,7 +928,7 @@ def api():
                 save()
             return jsonify(config={**EMPTY, **(saved.get("draft") or saved["config"])}, total=len(users),
                            draft=bool(saved.get("draft")), hook=f"/hook/{bot_id}/{saved['secret']}",
-                           sending=sending.get(bot_id),
+                           sending=sending.get(bot_id), dev=bool(session.get("dev")),
                            users=[{"id": k, **{f: v[f] for f in ("name", "username", "first", "last", "blocked", "values")}, "invites": v.get("invites", 0), "banned": v.get("banned", False), "answers": v.get("answers", {})}
                                   for k, v in users[:200]])
     try:

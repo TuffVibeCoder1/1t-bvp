@@ -8,7 +8,7 @@ view.innerHTML=`<h1>Bot Builder</h1>
 let cfg=null,users=[],total=0,tab='flow',picked=null,dirty=false;
 const uid=()=>Math.random().toString(36).slice(2,10);
 // every change is kept as a draft by itself; only Publish makes it live
-let unpublished=false,timer_,saving=Promise.resolve(),saveNote='',hook='';
+let unpublished=false,timer_,saving=Promise.resolve(),saveNote='',hook='',dev=false;
 function status(){
   const e=$('b-state');if(!e)return;
   e.textContent=saveNote||(unpublished?'📝 Draft saved. People still get the published setup.':cfg?'✓ Published. Changes save by themselves as you edit.':'');
@@ -343,16 +343,43 @@ function chat(){
   return phone;
 }
 
+// the Workflow is unfinished: everyone else sees this message, admins type their password
+function locked(body){
+  body.append(box(el('h3','🔒 Workflow is closed for now'),el('p','This section is still being built. Only admins can open it. You can set up your bot in the Chat tab.','dim'),
+    button('I am an admin',askPassword,'go')));
+  if(!view.hidden)askPassword();  // the first tap on the side menu only opens the menu
+}
+function askPassword(){
+  if(document.querySelector('dialog.lock'))return;
+  const d=el('dialog','','lock'),pass=node('input','','',{type:'password',placeholder:'Admin password',autocomplete:'off',autocapitalize:'none'});
+  const close=()=>{d.close();d.remove()};
+  const wrong=el('p','','tg-error');wrong.hidden=true;
+  const enter=async()=>{
+    const r=await fetch('/api/builder/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass.value})});
+    if(r.ok){dev=true;close();draw();toast('Workflow unlocked');return}
+    wrong.textContent=(await r.json().catch(()=>({}))).error||'Server error';wrong.hidden=false;pass.select();
+  };
+  pass.onkeydown=e=>{if(e.key==='Enter')enter()};
+  const row=el('div','','row');
+  row.append(button('Unlock',enter,'go'),button('Go back',()=>{close();tab='chat';draw()}));
+  d.append(el('h3','🔒 Workflow is closed for now'),el('p','This section is still being built and is not open to users yet. Admins can enter their password to test it.','dim'),pass,wrong,row);
+  d.addEventListener('cancel',()=>d.remove());
+  document.body.append(d);d.showModal();
+}
+
 function draw(){
   const body=$('b-body');
   const old=body.querySelector('.flow'),scrolled=old&&[old.scrollLeft,old.scrollTop];
-  body.classList.toggle('big',big&&(tab==='chat'||tab==='flow')&&!!cfg);
+  body.classList.toggle('big',big&&(tab==='chat'||(tab==='flow'&&dev))&&!!cfg);
   body.replaceChildren();
   all('#b-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.b===tab));
   if(!cfg){body.append(box(el('p','Add a bot on the Bots page first.','dim')));return}
   $('b-on').checked=cfg.on;
-  if(tab==='flow'){
+  if(tab==='flow'&&!dev){
+    locked(body);
+  }else if(tab==='flow'){
     prepare();flow(body,scrolled);
+    body.append(button('🔒 Lock the Workflow again',async()=>{if(await api('/api/builder/unlock',{lock:true})){dev=false;openFlow=null;big=false;draw()}},'mini'));
   }else if(tab==='chat'){
     prepare();
     const jump=select(Object.entries(cfg.actions).map(([k,a])=>[k,k===cfg.start?'/start':a.name]),here,()=>{});
@@ -435,7 +462,7 @@ async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d
 async function load(keep){
   if(!keep){here=null;history=[];pressed='/start';sel=null;openFlow=null;adding=null;menuView='main';multi.clear();found='';restart()}
   cfg=null;picked=null;dirty=false;saveNote='';unpublished=false;clearTimeout(timer_);editing=$('b-bot').value;
-  if(editing){const d=await fetchBot();if(d){cfg=d.config;cfg.triggers=cfg.triggers||[];users=d.users;total=d.total;sent=d.sending;unpublished=d.draft;hook=d.hook;botName=$('b-bot').selectedOptions[0].text}}
+  if(editing){const d=await fetchBot();if(d){cfg=d.config;cfg.triggers=cfg.triggers||[];users=d.users;total=d.total;sent=d.sending;dev=d.dev;unpublished=d.draft;hook=d.hook;botName=$('b-bot').selectedOptions[0].text}}
   status();draw();
 }
 async function show(){
@@ -1087,7 +1114,7 @@ function flow(body,scrolled){
   mark();
 }
 document.addEventListener('keydown',e=>{
-  if(view.hidden||!cfg||tab!=='flow'||!openFlow||e.target.closest('input,textarea,select'))return;
+  if(view.hidden||!cfg||!dev||tab!=='flow'||!openFlow||e.target.closest('input,textarea,select'))return;
   const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
   const moves={arrowleft:[-10,0],arrowright:[10,0],arrowup:[0,-10],arrowdown:[0,10]};
   if(ctrl&&key==='c'&&blocks(chosen()).length)copy(chosen());

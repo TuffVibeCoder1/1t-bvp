@@ -70,6 +70,18 @@ Tap **Load an example**, tick **Reply to people with this setup**, try it under 
 
 </details>
 
+> The **Workflow** tab is still being built and is locked for now; the Chat tab is open to everyone.
+
+## 👥 Groups
+
+Add a bot to your group as an admin with **Delete messages** and **Ban users**. Open **Groups** in the panel:
+
+- **Features:** welcome and goodbye, a human check for new members, `/rules`, saved replies and admin commands.
+- **Protection:** banned words, blocking links, forwards, stickers or GIFs, flood and repeat detection, and night mode.
+- **Warnings:** mute, remove or ban after a set number, with a list of warned members and recent actions.
+
+Everything starts off. Nothing happens in a group until you turn it on.
+
 ## ✨ Everything inside
 
 | | |
