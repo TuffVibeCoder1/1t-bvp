@@ -213,7 +213,8 @@ def poll(bot_id):
         try:
             updates = tg(bot["token"], "getUpdates", offset=offset, timeout=25,
                          allowed_updates=["channel_post", "edited_channel_post", "message", "edited_message",
-                                          "message_reaction_count", "callback_query", "my_chat_member", "chat_member"])
+                                          "message_reaction_count", "callback_query", "my_chat_member", "chat_member",
+                                         "chat_join_request"])
             errors.pop(bot_id, None)
         except RuntimeError as e:
             errors[bot_id] = str(e)

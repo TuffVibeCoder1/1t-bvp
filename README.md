@@ -76,8 +76,10 @@ Tap **Load an example**, tick **Reply to people with this setup**, try it under 
 
 Add a bot to your group as an admin with **Delete messages** and **Ban users**. Open **Groups** in the panel:
 
-- **Features:** welcome and goodbye, a human check for new members, `/rules`, saved replies and admin commands.
-- **Protection:** banned words, blocking links, forwards, stickers or GIFs, flood and repeat detection, and night mode.
+- **Features:** welcome and goodbye with photo, GIF or video, link buttons, a human check, "join our channel to talk", repeating announcements, rules, saved replies and admin tools.
+- **Community:** thank-you points, ranks, away notices and dice.
+- **Words you can use:** `{name}`, `{full_name}`, `{username}`, `{id}`, `{group}`, `{members_amount}`, `{joined_time}`, `{joined_date}`, `{time}`, `{date}`, `{warns}`.
+- **Protection:** banned words, blocking links, forwards, media types, long messages, flood and repeat detection, and night mode.
 - **Warnings:** mute, remove or ban after a set number, with a list of warned members and recent actions.
 
 Everything starts off. Nothing happens in a group until you turn it on.
