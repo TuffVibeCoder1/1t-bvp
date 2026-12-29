@@ -21,27 +21,55 @@ async function load(){
 }
 async function send(body,done){
   const g=current(),d=await api('/api/groups',{bot:g?.bot,chat:g?.chat,...body});
-  if(d){toast(done);load()}
+  if(d){toast(d.warning||done);load()}
   return d;
 }
+// a picture, GIF or video to go with a welcome or goodbye
+function media(k){
+  const wrap=el('div','','row');
+  if(draft[k]){wrap.append(el('span','📎 '+draft[k].name),button('✕ Remove',()=>{draft[k]=null;draw()},'mini'));return wrap}
+  const label=el('label','🖼 Add a photo, GIF or video','switch'),file=el('input');file.type='file';file.accept='.gif,.mp4,.mov,.jpg,.jpeg,.png,.webp';
+  file.onchange=async()=>{
+    const form=new FormData();form.append('file',file.files[0]);toast('Uploading…');
+    let d;try{d=await(await fetch('/api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}catch{d={error:'Upload failed. The limit is 50 MB.'}}
+    if(d.error){toast(d.error);return}
+    if(!['photo','video','animation'].includes(d.kind)){toast('Choose a photo, GIF or video');return}
+    draft[k]=d;draw();toast('Added. Press Save.');
+  };
+  label.append(file);wrap.append(label);return wrap;
+}
+const WORDS=['name','full_name','username','id','group','members_amount','joined_time','joined_date','time','date','warns'];
+// tap a word to drop it into the text
+function words(box,k){
+  const row=el('div','','chips');
+  WORDS.forEach(w=>row.append(button(`{${w}}`,()=>{box.setRangeText(`{${w}}`,box.selectionStart,box.selectionEnd,'end');draft[k]=box.value;box.focus()},'mini')));
+  return row;
+}
+function writer(k,label,attrs){const box=input(k,attrs),wrap=el('div');wrap.append(field(label,box),words(box,k));return wrap}
 function recommended(){
   Object.assign(draft,{welcome_on:true,clean_service:true,captcha:true,flood:true,repeat:true,newbie_hours:24,tidy:true,notify:true});
   draw();toast('Recommended settings filled in. Press Save.');
 }
 function features(){
   return [
-    card('👋 Welcome and goodbye','Write {name} for the person and {group} for the group.',toggle('welcome_on','Welcome new members'),field('Welcome text',input('welcome',{rows:2})),
-      toggle('goodbye_on','Say goodbye'),field('Goodbye text',input('goodbye',{rows:2})),toggle('clean_service','Delete “joined” and “left” notices')),
-    card('🤖 Human check','New members cannot write until they tap a button. Stops most spam bots.',toggle('captcha','Check new members'),number('captcha_minutes','Remove them if not tapped after (minutes, 0 = never)')),
-    card('📜 Rules','Members send /rules to read them.',input('rules',{rows:5,placeholder:'1. Be kind\n2. No ads'})),
-    card('💬 Saved replies','One per line: word = answer. The bot answers when someone writes the word.',input('replies',{rows:4,placeholder:'price = Our prices are in the pinned message'})),
-    card('⌨️ Commands in the group','Everyone: /rules, /warns, /report (reply to a message). Admins, replying to a message: /warn, /unwarn, /mute 30, /unmute, /kick, /ban, /unban.')];
+    card('👋 Welcome','Tap a word to add it. You can also style text: <b>bold</b>, <i>italic</i>, <code>code</code>.',toggle('welcome_on','Welcome new members'),writer('welcome','Welcome text',{rows:3}),media('welcome_media'),toggle('clean_service','Delete “joined” and “left” notices')),
+    card('🚪 Goodbye',null,toggle('goodbye_on','Say goodbye'),writer('goodbye','Goodbye text',{rows:2}),media('goodbye_media')),
+    card('🔗 Buttons','Shown under the welcome, rules and announcement. One per line: title = https://link',input('buttons',{rows:3,placeholder:'Our website = https://example.com'})),
+    card('📢 Join a channel to talk','Members who have not joined cannot write. Make this bot an admin of the channel. Up to 3 channels, one per line: @channel, or for a private one: -100… https://t.me/+invite',
+      toggle('join_on','Require joining'),field('Channels',input('join_channels',{rows:3,placeholder:'@mychannel',autocapitalize:'none'})),writer('join_text','What the bot says',{rows:2})),
+    card('🤖 Human check','New members cannot write until they tap a button. Stops most spam bots.',toggle('captcha','Check new members'),number('captcha_minutes','Remove them if not tapped after (minutes, 0 = never)'),toggle('auto_approve','Approve join requests automatically'),toggle('no_bots','Remove bots added by members')),
+    card('📣 Repeating announcement','Posted again and again; the old one is removed.',writer('announce','Text',{rows:3}),number('announce_hours','Every (hours, 0 = off)')),
+    card('🎉 Community','Thank-you points (reply “thanks” or +), /rank, /top, /afk, /dice, /coin, /roll.',toggle('community','Turn on')),
+    card('📜 Rules','Members send /rules to read them.',writer('rules','Rules',{rows:5,placeholder:'1. Be kind\n2. No ads'})),
+    card('💬 Saved replies','One per line: word = answer. The words in {…} work here too.',input('replies',{rows:4,placeholder:'price = Our prices are in the pinned message'})),
+    card('⌨️ Commands in the group','Everyone: /rules, /warns, /report, /id, /info, /admins. Admins: /warn, /unwarn, /mute 30, /unmute, /kick, /ban, /unban, /trust, /untrust, /pin, /unpin, /del, /purge, /lock, /unlock, /link, /stats.')];
 }
 function protection(){
   return [
     card('🤬 Banned words','One per line or separated by commas. Whole words only; add * to match inside words too.',input('words',{rows:5,placeholder:'badword\nspam*'})),
     card('🚧 Block',null,toggle('links','Links'),toggle('forwards','Forwarded messages'),toggle('stickers','Stickers'),toggle('gifs','GIFs'),toggle('caps','Shouting in capital letters'),
-      number('newbie_hours','No links from members newer than (hours, 0 = off)')),
+      toggle('as_channel','Messages sent as a channel'),number('newbie_hours','No links from members newer than (hours, 0 = off)'),number('max_length','Longest message allowed (characters, 0 = no limit)')),
+    card('🖼 Block media',null,toggle('photos','Photos'),toggle('videos','Videos'),toggle('voices','Voice and video messages'),toggle('files','Files'),toggle('contacts','Contacts'),toggle('locations','Locations'),toggle('polls','Polls')),
     card('🌊 Activity detection',null,toggle('flood','Stop flooding'),number('flood_count','Messages'),number('flood_secs','Within (seconds)'),toggle('repeat','Stop the same message sent 3 times')),
     card('🌙 Night mode','Messages from members are deleted during these hours (the server’s clock). No warnings.',toggle('night','Close the group at night'),
       field('From',input('night_from',{type:'time'})),field('To',input('night_to',{type:'time'})))];
