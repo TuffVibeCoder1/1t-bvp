@@ -19,7 +19,7 @@
 
 ---
 
-## 🔥 New in 4.3.0
+## 🔥 New in 4.5.0
 
 - **A workflow for every command and button**, built from blocks that each do one thing.
 - **Ask anything:** text, email, phone, date, choices, location or a file, with checks, retries and time limits.
@@ -27,6 +27,9 @@
 - **Triggers:** keywords, joins, leaves, schedules and webhooks.
 - **Test studio:** try your bot in a pretend chat and watch which blocks run.
 - **Drafts:** changes save by themselves and go live only when you press **Publish**.
+- **Grow and broadcast:** files, invite rewards, a join gate and messages to everyone.
+- **New dashboards** for the server and your bots, and logins that last 30 days.
+- **Telegram terminal** in the Admin-Bot, locked behind your panel password.
 
 ## 🧩 Bot Builder
 
@@ -78,7 +81,7 @@ Tap **Load an example**, tick **Reply to people with this setup**, try it under 
 | ✨ **Automation** | Auto reactions, captions and replies under new songs and media |
 | 📋 **Copy settings** | Make several bots or channels behave alike |
 | 📊 **Polls and post feed** | Send polls and see new posts |
-| 🛎️ **Admin-Bot** | Alerts and controls in Telegram |
+| 🛎️ **Admin-Bot** | Alerts, controls and a terminal in Telegram |
 | 🖥️ **Terminal** | A shell on your server, or SSH to another, in the browser |
 | 🌐 **Proxy Creator** | Run a Telegram proxy and share its link |
 | 💾 **Backup and restore** | Move everything to another server |
@@ -126,7 +129,7 @@ To schedule, write in the **Post** tab and pick a time in **Schedule**. The pane
 <details>
 <summary><b>🛎️ Admin-Bot</b></summary>
 
-Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu`. Add your HTTPS panel address there to open the panel as a Telegram app.
+Create a separate bot, press **Start** in its chat, then add its token and your numeric user ID under **Panel Settings → Telegram Bot**. Send `/menu`. For a terminal, send `/unlock your-panel-password`, then `/sh df -h`, and `/lock` when done. It gives full control of the server. Add your HTTPS panel address there to open the panel as a Telegram app.
 
 </details>
 
