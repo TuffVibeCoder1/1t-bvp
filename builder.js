@@ -1057,6 +1057,7 @@ function steps(){
 }
 
 function flow(body,scrolled){
+  body.append(box(el('b','🧪 Workflow is in beta'),el('p','This part is not fully finished yet and is still being updated. Some things may change or feel unorganized. Test your bot before you publish.','dim')));
   const f=current();
   if(!f){openFlow=null;flowList(body);return}
   const bar=el('div','','bigbar');
