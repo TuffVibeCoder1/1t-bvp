@@ -594,6 +594,8 @@ import builder
 builder.init(sys.modules[__name__])
 import groups
 groups.init(sys.modules[__name__])
+import automation
+automation.init(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "setup" in sys.argv:
