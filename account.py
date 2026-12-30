@@ -111,7 +111,7 @@ def finish_login(c):
 
 def page(body):
     head = core.LOGIN.split("<form")[0]
-    return head + f'<form method="post"><h1>1TB-VP</h1>{body}<a href="/login" style="color:inherit">Back</a></form>'
+    return head + f'<form method="post"><h1>1TB-VP</h1>{body}<a href="{request.script_root}/login" style="color:inherit">Back</a></form>'
 
 
 def code_page():
@@ -238,6 +238,8 @@ def network():
         if c["port"] in HTTPS_PORTS:
             urls.insert(1, f"https://{domain}:{c['port']}")
         for url in urls:
+            if c.get("path"):
+                url += "/" + c["path"]
             if reaches_us(url):
                 return jsonify(ok=True, result=f"Working: {url}")
         return jsonify(ok=True, result="Saved, but the domain does not reach this panel yet. Follow the steps below, "

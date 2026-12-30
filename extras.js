@@ -14,7 +14,7 @@ $('chat').addEventListener('change',()=>editor.hidden=true);
 $('bot').addEventListener('change',()=>editor.hidden=true);
 
 async function extra(kind,more){
-  const d=await api('/api/extra',{...chatBody(kind),...more});
+  const d=await api('api/extra',{...chatBody(kind),...more});
   if(d){toast('Done');loadFeed();loadExtra()}
   return d;
 }
@@ -24,7 +24,7 @@ async function upload(input,at){
   if(at!==undefined){data.append('at',at);data.append('every',$('every').value)}
   toast('Uploading…');
   let d;
-  try{d=await(await fetch('/api/media',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
+  try{d=await(await fetch('api/media',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
   catch{d={error:'Upload failed. The limit is 50 MB.'}}
   toast(d.error||(at===undefined?'Sent':'Scheduled'));
   if(!d.error){$(input).value='';loadFeed();loadExtra()}
@@ -37,7 +37,7 @@ function schedulePost(){
 }
 loadFeed=async function(){
   if(!$('chat').value){$('msgs').replaceChildren();return}
-  const where={bot:$('bot').value,chat:$('chat').value},d=await api('/api/action',chatBody('posts'));if(!d)return;
+  const where={bot:$('bot').value,chat:$('chat').value},d=await api('api/action',chatBody('posts'));if(!d)return;
   $('msgs').replaceChildren(...d.result.map(p=>{
     const b=el('div',p.text+(p.reactions?`\n❤ ${p.reactions}`:''),'bubble'),row=el('div','','row');
     row.classList.add('acts');
@@ -54,7 +54,7 @@ const app_=el('div','','card');
 app_.innerHTML='<h3>Open the panel inside Telegram</h3><p class="dim">Adds a Panel button to your Admin-Bot chat. It needs the HTTPS address of this panel. You still log in with your password.</p><label class="field">Panel address<input id="aurl" placeholder="https://panel.example.com" autocapitalize="none"></label><div class="row"><button class="go" onclick="extra(\'admin-url\',{url:$(\'aurl\').value})">Add the button</button><button onclick="$(\'aurl\').value=\'\';extra(\'admin-url\',{url:\'\'})">Remove it</button></div>';
 document.querySelector('[data-sec=bot]').append(admin,app_);
 async function loadExtra(){
-  const d=await api('/api/extra');if(!d)return;
+  const d=await api('api/extra');if(!d)return;
   $('astate').textContent=d.admin?'Connected':'Not connected';
   if(document.activeElement!==$('aurl'))$('aurl').value=d.url||(location.protocol==='https:'?location.origin:'');
   $('queue').replaceChildren(...d.schedule.map(j=>{const row=el('div',`${new Date(j.at*1000).toLocaleString()}${{3600:' (hourly)',86400:' (daily)',604800:' (weekly)'}[j.every]||''}: ${j.name?'🎵 '+j.name+' ':''}${j.text} `,'item'),x=el('button','Cancel');x.onclick=()=>extra('cancel',{id:j.id});row.append(x);return row}));

@@ -21,13 +21,13 @@ function saveDraft(){
   dirty=false;
   const body=JSON.stringify({bot:editing,kind:'draft',config:cfg});
   return saving=saving.then(async()=>{
-    try{const r=await fetch('/api/builder',{method:'POST',headers:{'Content-Type':'application/json'},body});if(!r.ok)throw 0;saveNote=''}
+    try{const r=await fetch('api/builder',{method:'POST',headers:{'Content-Type':'application/json'},body});if(!r.ok)throw 0;saveNote=''}
     catch{dirty=true;saveNote='⚠ Could not save the draft. Check your connection.'}
     status();
   });
 }
 let editing='';
-addEventListener('pagehide',()=>{if(dirty&&cfg)fetch('/api/builder',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({bot:editing,kind:'draft',config:cfg})})});
+addEventListener('pagehide',()=>{if(dirty&&cfg)fetch('api/builder',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({bot:editing,kind:'draft',config:cfg})})});
 const node=(tag,text,cls,props)=>Object.assign(el(tag,text,cls),props||{});
 const input=(value,set,props)=>node('input','','',{value:value??'',oninput:e=>{set(e.target.value);touch()},...props});
 const select=(options,value,set)=>{const s=el('select');options.forEach(([v,t])=>s.append(new Option(t,v)));s.value=value??'';s.onchange=()=>{set(s.value);touch()};return s};
@@ -47,7 +47,7 @@ function attach(current,set){
   file.onchange=async()=>{
     const form=new FormData();form.append('file',file.files[0]);toast('Uploading…');
     let d;
-    try{d=await(await fetch('/api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}
+    try{d=await(await fetch('api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}
     catch{d={error:'Upload failed. The limit is 50 MB.'}}
     if(d.error){toast(d.error);return}
     toast('Attached');set(d);
@@ -355,7 +355,7 @@ function askPassword(){
   const close=()=>{d.close();d.remove()};
   const wrong=el('p','','tg-error');wrong.hidden=true;
   const enter=async()=>{
-    const r=await fetch('/api/builder/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass.value})});
+    const r=await fetch('api/builder/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass.value})});
     if(r.ok){dev=true;close();draw();toast('Workflow unlocked');return}
     wrong.textContent=(await r.json().catch(()=>({}))).error||'Server error';wrong.hidden=false;pass.select();
   };
@@ -379,7 +379,7 @@ function draw(){
     locked(body);
   }else if(tab==='flow'){
     prepare();flow(body,scrolled);
-    body.append(button('🔒 Lock the Workflow again',async()=>{if(await api('/api/builder/unlock',{lock:true})){dev=false;openFlow=null;big=false;draw()}},'mini'));
+    body.append(button('🔒 Lock the Workflow again',async()=>{if(await api('api/builder/unlock',{lock:true})){dev=false;openFlow=null;big=false;draw()}},'mini'));
   }else if(tab==='chat'){
     prepare();
     const jump=select(Object.entries(cfg.actions).map(([k,a])=>[k,k===cfg.start?'/start':a.name]),here,()=>{});
@@ -411,7 +411,7 @@ function draw(){
     const send=button('Send to everyone',async()=>{
       if(!send.textContent.startsWith('Confirm')){send.textContent=`Confirm: send to ${total} people`;return}
       send.textContent='Send to everyone';
-      if(await api('/api/builder',{bot:$('b-bot').value,kind:'broadcast',text:cast.text,media:cast.media})){cast={text:'',media:null};draw();watch()}
+      if(await api('api/builder',{bot:$('b-bot').value,kind:'broadcast',text:cast.text,media:cast.media})){cast={text:'',media:null};draw();watch()}
     },'go');
     body.append(box(el('h3','📣 Broadcast'),el('p','Goes to everyone who started this bot and did not block it. <b>, <i> and <u> work.','dim'),
       text,attach(cast.media,m=>{cast.media=m;draw()}),send,status));
@@ -440,7 +440,7 @@ function draw(){
         const amount=node('input','','',{type:'number',step:'any',value:u.values[v.name]});
         const line=el('div','','row');
         line.append(el('span',v.name),amount,button('Set',async()=>{
-          if(await api('/api/builder',{bot:$('b-bot').value,kind:'value',user:u.id,name:v.name,amount:amount.value})){u.values[v.name]=amount.value;toast('Saved')}},'mini'));
+          if(await api('api/builder',{bot:$('b-bot').value,kind:'value',user:u.id,name:v.name,amount:amount.value})){u.values[v.name]=amount.value;toast('Saved')}},'mini'));
         row.append(line);
       });
       c.append(row);
@@ -457,7 +457,7 @@ function watch(){
   watching=setInterval(async()=>{await fetchUsers();const p=$('b-progress');if(p)p.textContent=progress();if(!sent?.running)clearInterval(watching)},1500);
 }
 let big=false;
-const fetchBot=()=>api('/api/builder?bot='+encodeURIComponent($('b-bot').value));
+const fetchBot=()=>api('api/builder?bot='+encodeURIComponent($('b-bot').value));
 async function fetchUsers(){const d=await fetchBot();if(d){users=d.users;total=d.total;sent=d.sending}}
 async function load(keep){
   if(!keep){here=null;history=[];pressed='/start';sel=null;openFlow=null;adding=null;menuView='main';multi.clear();found='';restart()}
@@ -467,7 +467,7 @@ async function load(keep){
 }
 async function show(){
   await saveDraft();
-  const list=await api('/api/bots');if(!list)return;
+  const list=await api('api/bots');if(!list)return;
   const old=$('b-bot').value;
   $('b-bot').replaceChildren(...list.map(b=>new Option(b.name,b.id)));
   if(list.some(b=>b.id===old))$('b-bot').value=old;
@@ -480,13 +480,13 @@ $('b-discard').onclick=async()=>{
   const b=$('b-discard');
   if(!b.textContent.startsWith('Confirm')){b.textContent='Confirm: throw the draft away';setTimeout(()=>b.textContent='↩ Discard changes',5000);return}
   b.textContent='↩ Discard changes';clearTimeout(timer_);dirty=false;await saving;
-  if(await api('/api/builder',{bot:editing,kind:'discard'})){toast('Back to the published setup');await load(true)}
+  if(await api('api/builder',{bot:editing,kind:'discard'})){toast('Back to the published setup');await load(true)}
 };
 $('b-on').onchange=()=>{if(cfg){cfg.on=$('b-on').checked;touch()}};
 $('b-save').onclick=async()=>{
   if(!cfg)return;
   clearTimeout(timer_);dirty=false;await saving;
-  if(await api('/api/builder',{bot:editing,config:cfg})){toast(cfg.on?'Published. Send /start to your bot.':'Published. Tick “Reply to people” and publish again to go live.');await load(true)}
+  if(await api('api/builder',{bot:editing,config:cfg})){toast(cfg.on?'Published. Send /start to your bot.':'Published. Tick “Reply to people” and publish again to go live.');await load(true)}
   else touch();
 };
 $('b-example').onclick=()=>{
@@ -1142,7 +1142,7 @@ async function send_(event,label){
   if(test.busy)return;test.busy=true;const run=test;
   if(label)run.log.push({me:label});
   let d;
-  try{d=await(await fetch('/api/builder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bot:editing,kind:'test',config:cfg,state:run.state,event})})).json()}
+  try{d=await(await fetch('api/builder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bot:editing,kind:'test',config:cfg,state:run.state,event})})).json()}
   catch{d={error:'The test could not reach the panel'}}
   run.busy=false;if(run!==test)return;
   if(d.error)run.log.push({error:d.error});

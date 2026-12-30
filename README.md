@@ -104,6 +104,19 @@ Everything starts off. Nothing happens in a group until you turn it on.
 
 ## 🚀 Quick start
 
+One line. It asks for your username, password, port and web path, then gives you the link:
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/TuffVibeCoder1/1t-bvp/main/install.sh)
+```
+
+Afterwards, type `t-bvp` in the terminal for the menu: address, login, port, web path, start and stop, logs, updates and backup.
+
+Already installed? Update, then run `.venv/bin/python manage.py link` inside the panel's folder to get `t-bvp`.
+
+<details>
+<summary><b>Install by hand</b></summary>
+
 ```bash
 apt update && apt install -y git python3 python3-venv
 git clone https://github.com/TuffVibeCoder1/1t-bvp.git
@@ -114,6 +127,8 @@ pip install -r requirements.txt
 python app.py setup   # choose username, password, port
 python app.py
 ```
+
+</details>
 
 Open `http://YOUR_SERVER_IP:8080` (or your port). Use `sh run.sh` instead of the last line to restart the panel if it crashes.
 

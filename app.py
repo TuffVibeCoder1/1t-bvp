@@ -304,6 +304,37 @@ def logged_in():
     return session.get("v") == account.stamp(load(CONFIG, {}))
 
 
+class WebPath:
+    """Serve the panel only under a secret path such as /k3j9x/, so strangers find nothing."""
+    def __init__(self, inner, path):
+        self.inner, self.base = inner, "/" + path
+
+    def __call__(self, environ, start_response):
+        url = environ.get("PATH_INFO", "")
+        if url.startswith("/hook/"):  # webhooks carry their own secret
+            return self.inner(environ, start_response)
+        if url == self.base:  # the pages use relative links, which need the final slash
+            query = environ.get("QUERY_STRING")
+            there = self.base[1:] + "/" + ("?" + query if query else "")
+            start_response("308 Permanent Redirect", [("Location", there), ("Content-Length", "0")])
+            return [b""]
+        if not url.startswith(self.base + "/"):
+            start_response("404 Not Found", [("Content-Type", "text/plain"), ("Content-Length", "9")])
+            return [b"Not found"]
+        environ["SCRIPT_NAME"] = environ.get("SCRIPT_NAME", "") + self.base
+        environ["PATH_INFO"] = url[len(self.base):]
+        return self.inner(environ, start_response)
+
+
+@app.after_request
+def keep_path(response):
+    """Redirects stay under the secret path."""
+    there = response.headers.get("Location", "")
+    if request.script_root and there.startswith("/"):
+        response.headers["Location"] = request.script_root + there
+    return response
+
+
 @app.before_request
 def guard():
     if request.path in ("/login", "/login/code", "/api/ping") or request.path.startswith("/hook/"):
@@ -611,11 +642,13 @@ if __name__ == "__main__":
             sys.exit("Run first: python app.py setup")
         cfg = load(CONFIG, {})
         app.secret_key = cfg["secret"]
+        if cfg.get("path"):
+            app.wsgi_app = WebPath(app.wsgi_app, cfg["path"])
         for i in list(bots):
             threading.Thread(target=poll, args=(i,), daemon=True).start()
         extras.start()
         ops.start()
         terminal.start()
         from waitress import serve
-        print(f"Panel on port {cfg['port']}")
+        print(f"Panel on port {cfg['port']}" + (f", path /{cfg['path']}/" if cfg.get("path") else ""))
         serve(app, host="0.0.0.0", port=cfg["port"], threads=16)

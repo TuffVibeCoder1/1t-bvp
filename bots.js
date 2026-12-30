@@ -57,7 +57,7 @@ function drawGrid(){
 
 // ---------- one bot ----------
 async function manage(id){open_=id;tab='parts';writing=null;find='';await fetchPeople();drawPage();window.scrollTo(0,0)}
-async function fetchPeople(){const d=await api('/api/builder?bot='+encodeURIComponent(open_));people=d?d.users:[]}
+async function fetchPeople(){const d=await api('api/builder?bot='+encodeURIComponent(open_));people=d?d.users:[]}
 async function change(url,body,done){if(await api(url,body)){toast(done||'Done');await load()}}
 function drawPage(){
   const b=list.find(x=>x.id===open_);
@@ -71,15 +71,15 @@ function drawPage(){
   if(tab==='parts'){
     const row=(p,...buttons)=>{const name=el('b');name.append(dot(p.state),p.icon+' '+p.name);return div('part',div('',name,el('div',p.text,'dim')),...buttons)};
     const [link,replies,join,invite,cast]=parts(b),build=part=>()=>openBuilder(b.id,part);
-    card.append(row(link,btn(b.paused?'▶ Resume':'⏸ Pause',()=>change('/api/bots/pause',{bot:b.id,paused:!b.paused}))),
-      row(replies,b.ready?btn(b.builder?'Turn off':'Turn on',()=>change('/api/builder',{bot:b.id,kind:'toggle',on:!b.builder})):'',btn('Edit bot',build('chat'),'go')),
+    card.append(row(link,btn(b.paused?'▶ Resume':'⏸ Pause',()=>change('api/bots/pause',{bot:b.id,paused:!b.paused}))),
+      row(replies,b.ready?btn(b.builder?'Turn off':'Turn on',()=>change('api/builder',{bot:b.id,kind:'toggle',on:!b.builder})):'',btn('Edit bot',build('chat'),'go')),
       row(join,btn('Edit',build('grow'))),row(invite,btn('Edit',build('grow'))),row(cast,btn('Write one',build('cast'))),
       el('p','Pausing stops replies and reactions. Scheduled posts are still sent.','dim'));
   }else if(tab==='channels'){
     Object.entries(b.channels).forEach(([id,c],i)=>{
       const p=parts(b)[5+i],name=el('b');name.append(dot(p.state),c.title);
       card.append(div('part',div('',name,el('div',p.text,'dim')),
-        btn(c.react?'Reactions: on':'Reactions: off',()=>change('/api/action',{kind:'react',bot:b.id,chat:id,value:c.react?'off':'on'}),c.react?'go':''),
+        btn(c.react?'Reactions: on':'Reactions: off',()=>change('api/action',{kind:'react',bot:b.id,chat:id,value:c.react?'off':'on'}),c.react?'go':''),
         btn('All settings ➜',()=>{$('bot').value=b.id;fill();$('chat').value=id;mark();openPage('channels')})));
     });
     if(!card.children.length)card.append(el('p','No channels yet. Connect one on the Channels page.','dim'),btn('Open Channels',()=>{$('bot').value=b.id;fill();openPage('channels')},'go'));
@@ -94,10 +94,10 @@ function drawPage(){
         const note=[u.username&&'@'+u.username,'ID '+u.id,u.banned&&'blocked by you',u.blocked&&'blocked the bot',u.invites&&'invited '+u.invites,...Object.entries({...u.values,...u.answers}).map(([k,v])=>`${k}: ${v}`)].filter(Boolean).join(' · ');
         const row=div('part',div('',name,el('div',note,'dim')),
           btn('✉ Message',()=>{writing=writing===u.id?null:u.id;drawPeople()},'mini'),
-          btn(u.banned?'Unblock':'Block',async()=>{if(await api('/api/builder',{bot:b.id,kind:'ban',user:u.id,on:!u.banned})){u.banned=!u.banned;drawPeople();load()}},'mini'+(u.banned?'':' danger')));
+          btn(u.banned?'Unblock':'Block',async()=>{if(await api('api/builder',{bot:b.id,kind:'ban',user:u.id,on:!u.banned})){u.banned=!u.banned;drawPeople();load()}},'mini'+(u.banned?'':' danger')));
         if(writing===u.id){
           const text=Object.assign(el('textarea'),{placeholder:'Message to '+(u.name||u.id),dir:'auto'});
-          row.append(text,btn('Send',async()=>{if(await api('/api/builder',{bot:b.id,kind:'send',user:u.id,text:text.value})){writing=null;toast('Sent');drawPeople()}},'go'));
+          row.append(text,btn('Send',async()=>{if(await api('api/builder',{bot:b.id,kind:'send',user:u.id,text:text.value})){writing=null;toast('Sent');drawPeople()}},'go'));
         }
         return row}));
       if(!shown.length)box.append(el('p',people.length?'Nothing matches.':'Nobody has messaged this bot yet.','dim'));
@@ -106,12 +106,12 @@ function drawPage(){
   }else{
     const x=btn('Remove this bot',async()=>{
       if(x.textContent==='Remove this bot'){x.textContent='Confirm removal';return}
-      if(await api('/api/action',{kind:'remove',bot:b.id})){open_=null;toast('Removed');refresh()}},'danger');
+      if(await api('api/action',{kind:'remove',bot:b.id})){open_=null;toast('Removed');refresh()}},'danger');
     card.append(el('p','Removing deletes its channels, its Builder setup and its list of people from this panel. The bot itself stays in Telegram.','dim'),x);
   }
 }
 async function load(){
-  const d=await api('/api/bots');if(!d)return;
+  const d=await api('api/bots');if(!d)return;
   list=d;synced=new Date().toLocaleTimeString();drawBoard();drawPage();
 }
 window.drawBots=load;
