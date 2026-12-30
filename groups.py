@@ -1,5 +1,5 @@
 """Groups: welcome, rules, captcha, saved replies, protection and warnings for the groups the bots are in."""
-import html, json, math, random, re, threading, time, unicodedata
+import functools, html, json, math, random, re, threading, time, unicodedata
 from collections import deque
 
 from flask import jsonify, request, send_file
@@ -11,14 +11,22 @@ admins_cache, joined_now = {}, {}
 
 SWITCHES = ("welcome_on", "goodbye_on", "clean_service", "captcha", "links", "forwards", "stickers", "gifs",
             "flood", "repeat", "caps", "night", "tidy", "notify", "join_on", "community", "auto_approve", "no_bots",
-            "photos", "videos", "voices", "files", "contacts", "locations", "polls", "as_channel")
+            "photos", "videos", "voices", "files", "contacts", "locations", "polls", "as_channel", "smart_words")
 NUMBERS = {"captcha_minutes": (5, 0, 1440), "flood_count": (6, 3, 30), "flood_secs": (8, 2, 120),
            "newbie_hours": (0, 0, 720), "warn_limit": (3, 1, 20), "mute_minutes": (60, 1, 43200),
-           "warn_days": (30, 0, 365), "max_length": (0, 0, 4096), "announce_hours": (0, 0, 720)}
+           "warn_days": (30, 0, 365), "ban_minutes": (0, 0, 525600), "max_length": (0, 0, 4096), "announce_hours": (0, 0, 720)}
 TEXTS = {"welcome": ("Welcome {name} to {group} 👋", 1000), "goodbye": ("Goodbye {name} 👋", 500),
          "rules": ("", 3000), "words": ("", 5000), "replies": ("", 5000),
          "join_channels": ("", 600), "join_text": ("{name}, join our channel to write here.", 500),
-         "buttons": ("", 1500), "announce": ("", 1000), "night_from": ("00:00", 5), "night_to": ("07:00", 5), "punishment": ("mute", 4)}
+         "buttons": ("", 1500), "announce": ("", 1000), "night_from": ("00:00", 5), "night_to": ("07:00", 5), "punishment": ("mute", 4),
+         "warn_text": ("⚠️ {name}: {reason}. Warning {count} of {limit}.", 500),
+         "punish_text": ("🚫 {name} is {action} ({reason}).", 500)}
+RULES = ("words", "links", "forwards", "media", "flood", "other")  # each has its own “act_…” setting
+ACTIONS = ("warn", "delete", "mute", "kick", "ban")
+FUN = ("rank", "top", "afk", "dice", "coin", "roll")
+MEMBER_COMMANDS = ("rules", "warns", "report", "id", "info", "admins", *FUN)
+ADMIN_COMMANDS = ("warn", "unwarn", "mute", "unmute", "kick", "ban", "unban", "trust", "untrust",
+                  "pin", "unpin", "del", "purge", "lock", "unlock", "link", "stats")
 TALK = ("can_send_messages", "can_send_audios", "can_send_documents", "can_send_photos", "can_send_videos",
         "can_send_video_notes", "can_send_voice_notes", "can_send_polls", "can_send_other_messages",
         "can_add_web_page_previews", "can_invite_users")
@@ -52,6 +60,9 @@ def save():
 
 def upgrade(g):
     """Give a group saved by an older version everything newer versions expect."""
+    old = g["settings"]
+    if old and "commands" not in old and old.get("community"):  # the fun commands used to come with Community
+        old["commands"] = {**defaults()["commands"], **dict.fromkeys(FUN, "all")}
     g["settings"] = {**defaults(), **g["settings"]}
     for key in ("warns", "joined", "pending", "afk", "counts", "rep", "day"):
         g.setdefault(key, {})
@@ -68,7 +79,10 @@ def forget(bot_id):
 
 def defaults():
     return {**{k: False for k in SWITCHES}, **{k: v[0] for k, v in NUMBERS.items()},
-            **{k: v[0] for k, v in TEXTS.items()}, "tidy": True,
+            **{k: v[0] for k, v in TEXTS.items()}, "tidy": True, "smart_words": True,
+            **{"act_" + rule: "warn" for rule in RULES},
+            "commands": {**dict.fromkeys(MEMBER_COMMANDS, "all"), **dict.fromkeys(FUN, "off"),
+                         **dict.fromkeys(ADMIN_COMMANDS, "admins")},
             **{k: None for k in MEDIA}}
 
 
@@ -84,6 +98,15 @@ def clean(settings):
         out[key] = str(settings.get(key, start))[:limit]
     if out["punishment"] not in ("mute", "kick", "ban"):
         out["punishment"] = "mute"
+    for rule in RULES:
+        how = settings.get("act_" + rule)
+        out["act_" + rule] = how if how in ACTIONS else "warn"
+    chosen = settings.get("commands") if isinstance(settings.get("commands"), dict) else {}
+    out["commands"] = defaults()["commands"]
+    for name, who in out["commands"].items():
+        allowed = ("admins", "off") if name in ADMIN_COMMANDS else ("all", "admins", "off")
+        if chosen.get(name) in allowed:
+            out["commands"][name] = chosen[name]
     for key in ("night_from", "night_to"):
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", out[key]):
             out[key] = TEXTS[key][0]
@@ -102,7 +125,7 @@ def group(bot_id, chat):
         found = data.setdefault(bot_id, {}).get(str(chat["id"]))
         if not found:
             found = data[bot_id][str(chat["id"])] = upgrade({"title": "", "settings": {}})
-            found["title"] = chat.get("title", "Group")
+            found["title"], found["type"] = chat.get("title", "Group"), chat.get("type")
             save()
         elif chat.get("title") and chat["title"] != found["title"]:
             found["title"] = chat["title"]
@@ -275,14 +298,48 @@ def plain(text):
     return "".join(c for c in text if not unicodedata.combining(c) and c not in "\u200c\u200d\u0640")
 
 
-def banned_word(words, text):
+# characters people type instead of a letter
+ALIKE = {"a": "@4а", "b": "8", "c": "(с", "e": "3е€", "g": "9", "i": "1!|і", "l": "1|", "o": "0о", "p": "р",
+         "s": "$5ѕ", "t": "7+", "u": "vμ", "x": "х", "y": "у"}
+HIDDEN = "*#•×@$%&^~?._-"  # f*ck, f##k, f-ck
+
+
+@functools.lru_cache(maxsize=2000)
+def disguised(word, part):
+    """A pattern for one banned word that also catches the usual ways of hiding it."""
+    words = []
+    for one in word.split():
+        positions = []
+        for n, letter in enumerate(one):
+            found = "[" + re.escape(letter + ALIKE.get(letter, "")) + "]{1,3}"  # fuuuck, $h1t
+            if 0 < n < len(one) - 1 and len(one) >= 3:  # the first and last letter must be there
+                hidden = HIDDEN + ("x" if len(one) >= 4 else "")  # fxck
+                found = f"(?:{found}|[{re.escape(hidden)}]{{1,3}})"
+                if len(one) >= 4 and letter in "aeiou":
+                    found += "?"  # fck
+            positions.append(found)
+        tight = r"(?:[^\w\s]|_){0,3}".join(positions)
+        spaced = r"\s+".join(p.rstrip("?") for p in positions)  # f u c k
+        words.append(f"(?:{tight}|{spaced})")
+    pattern = r"[\W_]+".join(words)
+    return re.compile(pattern if part else rf"(?<![^\W_]){pattern}(?![^\W_])")
+
+
+def banned_word(words, text, smart=False):
     text = plain(text)
     for word in re.split(r"[\n,،]+", words):
         word = plain(word.strip())
         part = word.endswith("*")  # “spam*” also matches inside longer words
-        word = word.rstrip("*")
-        if word and re.search(re.escape(word) if part else rf"(?<!\w){re.escape(word)}(?!\w)", text):
+        word = word.rstrip("*").strip()
+        if not word:
+            continue
+        if re.search(re.escape(word) if part else rf"(?<!\w){re.escape(word)}(?!\w)", text):
             return word
+        if smart and len(word) >= 3 and any(c.isalpha() for c in word):
+            short = re.sub(r"(.)\1{2,}", r"\1\1\1", text)  # fuuuuuuck → fuuuck; keeps this fast
+            # digits alone (“455”) are a number, not a disguised word
+            if any(any(c.isalpha() for c in m[0]) for m in disguised(word, part).finditer(short)):
+                return word
 
 
 def at_night(s, now):
@@ -297,7 +354,7 @@ def offence(g, key, message, edited):
     entities = message.get("entities") or message.get("caption_entities") or []
     if s["night"] and not edited and at_night(s, time.strftime("%H:%M")):
         return "night"
-    if s["words"] and banned_word(s["words"], text):
+    if s["words"] and banned_word(s["words"], text, s["smart_words"]):
         return "a banned word"
     linked = any(e["type"] in ("url", "text_link") for e in entities) or bool(LINK.search(text))
     since = g["joined"].get(str(key[2]))
@@ -342,28 +399,67 @@ def live_warns(g, user_id):
     return [t for t in entry.get("times", []) if not days or time.time() - t < days * 86400]
 
 
+def rule_of(reason):
+    """Which “act_…” setting covers this reason."""
+    if reason == "a banned word":
+        return "words"
+    if "link" in reason:
+        return "links"
+    if reason.startswith("forwards"):
+        return "forwards"
+    if reason.startswith(("GIFs", *BLOCKED, "stickers")):
+        return "media"
+    if reason in ("flooding", "repeating the same message"):
+        return "flood"
+    return "other"
+
+
+def span(minutes):
+    for size, word in ((1440, "day"), (60, "hour"), (1, "minute")):
+        if minutes % size == 0:
+            return f"{minutes // size} {word}{'s' if minutes // size != 1 else ''}"
+
+
+def announce_action(bot_id, chat, g, user, template, reason, **more):
+    """The owner's warning or punishment message; an empty one says nothing."""
+    if not template:
+        return
+    text = fill(template, user, g, bot_id, chat)
+    for key, value in {"reason": reason, **more}.items():
+        text = text.replace("{%s}" % key, html.escape(str(value), quote=False))
+    say(bot_id, chat, text, 30 if g["settings"]["tidy"] else 0)
+
+
 def warn(bot_id, chat, g, user, reason):
     s = g["settings"]
     with core.lock:
         times = [*live_warns(g, user["id"]), int(time.time())]
         g["warns"][str(user["id"])] = {"name": user.get("first_name", "someone")[:60], "times": times}
         save()
-    count, limit, seconds = len(times), s["warn_limit"], 30 if s["tidy"] else 0
+    count, limit = len(times), s["warn_limit"]
     if count < limit:
-        say(bot_id, chat, f"⚠️ {mention(user)}: {reason}. Warning {count} of {limit}.", seconds)
+        announce_action(bot_id, chat, g, user, s["warn_text"], reason, count=count, limit=limit)
         note(g, f"⚠️ {user.get('first_name', '')}: {reason} ({count}/{limit})")
-        return
-    done = punish(bot_id, chat, user["id"], s["punishment"], s["mute_minutes"])
-    if done:
+    elif strike(bot_id, chat, g, user, s["punishment"], reason):
         with core.lock:
             g["warns"].pop(str(user["id"]), None)
             save()
-    what = {"mute": f"muted for {s['mute_minutes']} minutes", "kick": "removed", "ban": "banned"}[s["punishment"]]
-    result = what if done else "at the warning limit, but I lack the right to act"
-    say(bot_id, chat, f"🚫 {mention(user)} is {result} ({reason}).", seconds)
+
+
+def strike(bot_id, chat, g, user, how, reason):
+    """Mute, remove or ban, and say so."""
+    s = g["settings"]
+    minutes = s["mute_minutes"] if how == "mute" else s["ban_minutes"] if how == "ban" else 0
+    done = punish(bot_id, chat, user["id"], how, minutes)
+    what = {"mute": f"muted for {span(minutes)}" if minutes else "muted", "kick": "removed",
+            "ban": f"banned for {span(minutes)}" if minutes else "banned"}[how]
+    result = what if done else "breaking the rules, but I lack the right to act"
+    announce_action(bot_id, chat, g, user, s["punish_text"], reason, action=result,
+                    count=len(live_warns(g, user["id"])), limit=s["warn_limit"])
     note(g, f"🚫 {user.get('first_name', '')}: {result} ({reason})")
     if s["notify"]:
         extras_tell(f"🛡 {g['title']}: {user.get('first_name', '')} (ID {user['id']}) is {result}. Reason: {reason}")
+    return done
 
 
 def extras_tell(text):
@@ -375,7 +471,8 @@ def punish(bot_id, chat, user_id, how, minutes=0):
     if how == "mute":
         return call(bot_id, "restrictChatMember", chat_id=chat, user_id=user_id,
                     permissions={"can_send_messages": False}, until_date=int(time.time()) + max(1, minutes) * 60)
-    done = call(bot_id, "banChatMember", chat_id=chat, user_id=user_id)
+    extra = {"until_date": int(time.time()) + minutes * 60} if how == "ban" and minutes else {}
+    done = call(bot_id, "banChatMember", chat_id=chat, user_id=user_id, **extra)
     if done and how == "kick":
         call(bot_id, "unbanChatMember", chat_id=chat, user_id=user_id, only_if_banned=True)
     return done
@@ -499,8 +596,8 @@ def board(title, table):
 
 
 def community(bot_id, chat, g, name, words, message):
-    """The fun commands, on only when the owner turns them on."""
-    if not g["settings"]["community"] or name not in ("rank", "top", "afk", "dice", "coin", "roll"):
+    """The fun commands."""
+    if name not in FUN:
         return False
     user = message["from"]
     if name == "rank":
@@ -577,25 +674,31 @@ def social(bot_id, chat, g, message):
         if uid in g["counts"] or len(g["counts"]) < 2000:
             g["counts"][uid] = {"name": name, "n": g["counts"].get(uid, {}).get("n", 0) + 1}
         dirty = True
-    if not g["settings"]["community"]:
-        return
+    s = g["settings"]
+    afk = s["commands"]["afk"] != "off"
     text = message.get("text", "")
-    if g["afk"].get(uid) and not text.startswith("/afk"):
+    if afk and g["afk"].get(uid) and not text.startswith("/afk"):
         del g["afk"][uid]
         say(bot_id, chat, f"👋 Welcome back, {mention(user)}.", 20)
     other = message.get("reply_to_message", {}).get("from")
     if not other or other.get("is_bot") or other["id"] == user["id"]:
         return
-    away = g["afk"].get(str(other["id"]))
+    away = afk and g["afk"].get(str(other["id"]))
     if away:
         why = f": {html.escape(away['reason'], quote=False)}" if away["reason"] else "."
         say(bot_id, chat, f"💤 {mention(other)} is away{why}", 30)
     key = (bot_id, chat, user["id"], other["id"])
-    if plain(text).strip(" !.") in {plain(t) for t in THANKS} and time.time() - notices.get(key, 0) > 60:
+    if s["community"] and plain(text).strip(" !.") in {plain(t) for t in THANKS} and time.time() - notices.get(key, 0) > 60:
         notices[key] = time.time()
         points = g["rep"].get(str(other["id"]), {}).get("n", 0) + 1
         g["rep"][str(other["id"])] = {"name": other.get("first_name", "someone")[:40], "n": points}
         say(bot_id, chat, f"🙏 {mention(other)} now has {points} thanks.", 30)
+
+
+def duration(words):
+    """Minutes from “/mute 30”, “/ban 2h” or “/ban 7d”; 0 when none was given."""
+    found = len(words) > 1 and re.fullmatch(r"(\d{1,6})([mhd]?)", words[1].lower())
+    return min(525600, int(found[1]) * {"h": 60, "d": 1440}.get(found[2], 1)) if found else 0
 
 
 def command(bot_id, chat, g, message, admin):
@@ -607,6 +710,11 @@ def command(bot_id, chat, g, message, admin):
     if target and target != core.bots[bot_id]["name"].lstrip("@").lower():
         return False
     user, other = message["from"], message.get("reply_to_message", {}).get("from")
+    who_may = g["settings"]["commands"].get(name)
+    if who_may == "off":
+        return False  # Bot Builder may have its own command with this name
+    if who_may == "admins" and not admin:
+        return True
     if name == "rules" and g["settings"]["rules"]:
         rows = link_buttons(g["settings"]["buttons"])
         say(bot_id, chat, "📜 <b>Rules</b>\n" + fill(g["settings"]["rules"], user, g, bot_id, chat),
@@ -652,14 +760,18 @@ def command(bot_id, chat, g, message, admin):
                 save()
             text = "has no warnings now"
         elif name == "mute":
-            minutes = min(43200, int(words[1])) if len(words) > 1 and words[1].isdecimal() else g["settings"]["mute_minutes"]
-            done, text = punish(bot_id, chat, other["id"], "mute", minutes), f"is muted for {minutes} minutes"
+            minutes = duration(words) or g["settings"]["mute_minutes"]
+            done, text = punish(bot_id, chat, other["id"], "mute", minutes), f"is muted for {span(minutes)}"
         elif name == "unmute":
             done, text = release(bot_id, chat, other["id"]), "can talk again"
         elif name == "unban":
             done, text = call(bot_id, "unbanChatMember", chat_id=chat, user_id=other["id"], only_if_banned=True), "is unbanned"
+        elif name == "kick":
+            done, text = punish(bot_id, chat, other["id"], "kick"), "was removed"
         else:
-            done, text = punish(bot_id, chat, other["id"], name), "was removed" if name == "kick" else "is banned"
+            minutes = duration(words) or g["settings"]["ban_minutes"]
+            done = punish(bot_id, chat, other["id"], "ban", minutes)
+            text = f"is banned for {span(minutes)}" if minutes else "is banned"
         say(bot_id, chat, f"{mention(other)} {text}." if done else "I do not have the right to do that.", 30)
         if done:
             note(g, f"👮 {user.get('first_name', '')}: {name} {other.get('first_name', '')}")
@@ -679,10 +791,17 @@ def saved_reply(bot_id, chat, g, message):
             return
 
 
+def removed(bot_id, chat):
+    """The owner removed this group from the panel; the bot leaves it alone."""
+    return data.get(bot_id, {}).get(str(chat), {}).get("removed", False)
+
+
 def handle(bot_id, update):
     """True when nothing else should look at this update."""
     asking = update.get("chat_join_request")
     if asking:
+        if asking["chat"].get("type") not in ("group", "supergroup"):
+            return False  # a channel's join request: channels are not groups
         if group(bot_id, asking["chat"])["settings"]["auto_approve"]:
             call(bot_id, "approveChatJoinRequest", chat_id=asking["chat"]["id"], user_id=asking["from"]["id"])
         return True
@@ -726,9 +845,13 @@ def handle(bot_id, update):
                     if data.get(bot_id, {}).pop(str(chat["id"]), None):
                         save()
             else:
+                if member["old_chat_member"]["status"] in ("left", "kicked") and removed(bot_id, chat["id"]):
+                    data[bot_id].pop(str(chat["id"]))  # added again: start fresh
                 group(bot_id, chat)
             return False
         admins_cache.pop((bot_id, chat["id"]), None)
+        if removed(bot_id, chat["id"]):
+            return False
         g, user = group(bot_id, chat), member["new_chat_member"]["user"]
         before = member["old_chat_member"]["status"]
         if before in ("left", "kicked") and status in ("member", "restricted"):
@@ -736,6 +859,8 @@ def handle(bot_id, update):
         elif status in ("left", "kicked") and before in ("member", "restricted", "administrator"):
             left(bot_id, chat["id"], g, user)
         return False  # Bot Builder's join and leave triggers still need it
+    if removed(bot_id, chat["id"]):
+        return False
     g = group(bot_id, chat)
     service = message.get("new_chat_members") or message.get("left_chat_member")
     if service:
@@ -764,7 +889,11 @@ def handle(bot_id, update):
         if reason:
             call(bot_id, "deleteMessage", chat_id=chat["id"], message_id=message["message_id"])
             if reason != "night" and not sender and not user.get("is_bot"):
-                warn(bot_id, chat["id"], g, user, reason)
+                how = g["settings"]["act_" + rule_of(reason)]
+                if how == "warn":
+                    warn(bot_id, chat["id"], g, user, reason)
+                elif how != "delete":
+                    strike(bot_id, chat["id"], g, user, how, reason)
             return True
     if edited or sender:
         return False
@@ -783,6 +912,8 @@ def listing():
         if bot_id not in core.bots:
             continue
         for chat, g in chats.items():
+            if g.get("removed"):
+                continue
             warns = [{"id": u, "name": w["name"], "count": len(live_warns(g, u))} for u, w in g["warns"].items()]
             out.append({"bot": bot_id, "botname": core.bots[bot_id]["name"], "chat": chat, "title": g["title"],
                         "settings": {**defaults(), **g["settings"]}, "warns": [w for w in warns if w["count"]],
@@ -792,6 +923,7 @@ def listing():
 
 def api():
     if request.method == "GET":
+        drop_channels()
         with core.lock:
             return jsonify(groups=listing(), bots=[{"id": i, "name": b["name"]} for i, b in core.bots.items()])
     d = request.get_json(silent=True) or {}
@@ -805,6 +937,8 @@ def api():
             return jsonify(error=str(e)), 400
         if found.get("type") not in ("group", "supergroup"):
             return jsonify(error="That is not a group"), 400
+        if removed(bot_id, found["id"]):
+            data[bot_id].pop(str(found["id"]))
         group(bot_id, found)
         return jsonify(ok=True, chat=str(found["id"]))
     with core.lock:
@@ -821,7 +955,8 @@ def api():
                     new["ids"] = old["ids"]
             tidy_uploads([before[k]["file"] for k in MEDIA if before.get(k)])
         elif kind == "remove":
-            del data[bot_id][chat]
+            data[bot_id][chat] = upgrade({"title": g["title"], "settings": {}, "removed": True})
+            tidy_uploads([g["settings"][k]["file"] for k in MEDIA if g["settings"].get(k)])
         elif kind == "reset":
             g["warns"].pop(str(d.get("user")), None)
         else:
@@ -830,6 +965,20 @@ def api():
     if kind == "save" and g["settings"]["join_on"]:
         warning = check_channels(bot_id, g)
     return jsonify(ok=True, warning=warning)
+
+
+def drop_channels():
+    """Older versions could save a channel as a group; ask Telegram once about each and drop those."""
+    with core.lock:
+        unknown = [(b, c, g) for b, chats in data.items() if b in core.bots for c, g in chats.items() if not g.get("type")]
+    for bot_id, chat, g in unknown:
+        found = call(bot_id, "getChat", chat_id=int(chat))
+        if found:
+            with core.lock:
+                g["type"] = found.get("type")
+                if g["type"] == "channel":
+                    data.get(bot_id, {}).pop(chat, None)
+                save()
 
 
 def check_channels(bot_id, g):
