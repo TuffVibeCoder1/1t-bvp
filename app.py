@@ -13,8 +13,8 @@ EMOJIS = ["👍", "❤", "🔥", "🎉", "👏", "😁", "🤩"]
 lock = threading.RLock()
 posts, errors = {}, {}
 me = psutil.Process()
-ALLOWED = EMOJIS + ["👌", "🙏", "💯", "⚡", "🏆", "😍", "🤯",
-                    "🍾", "💊", "💘", "❤‍🔥", "🎃", "☃", "🌭", "🤣", "😭", "🎄"]
+# every standard reaction Telegram lets a bot use
+ALLOWED = EMOJIS + "👎 🥰 🤔 🤯 😱 🤬 😢 🤮 💩 🙏 👌 🕊 🤡 🥱 🥴 😍 🐳 ❤‍🔥 🌚 🌭 💯 🤣 ⚡ 🍌 🏆 💔 🤨 😐 🍓 🍾 💋 🖕 😈 😴 😭 🤓 👻 👨‍💻 👀 🎃 🙈 😇 😨 🤝 ✍ 🤗 🫡 🎅 🎄 ☃ 💅 🤪 🗿 🆒 💘 🙉 🦄 😘 💊 🙊 😎 👾 🤷‍♂ 🤷 🤷‍♀ 😡".split()
 events = deque(maxlen=200)
 log = logging.getLogger("panel")
 

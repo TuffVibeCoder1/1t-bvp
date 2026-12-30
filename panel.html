@@ -257,7 +257,7 @@ button.service{display:block;text-align:left;margin:0;padding:.6rem;font-weight:
 <div data-panel="auto">
 <details class="card sec" name="auto" open><summary><b>✍️ Text under songs and media</b></summary><p class="dim">Select some words and tap a style. With nothing selected, the style covers the whole text. Set it once. The bot edits each new song, photo, video or file post and adds this under the caption. The bot needs permission to edit messages.</p><label class="field">Your text<textarea id="signature" maxlength="1024" placeholder="@yourchannel"></textarea></label><button class="go" onclick="act('signature',$('signature').value)">Save text</button>
 </details>
-<details class="card sec" name="auto"><summary><b>🎲 Reactions</b></summary><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> React to every new post</label><p class="dim">Tap the emojis the bot may use. Each tap is saved. With several picked, the bot chooses one at random for each post.</p><div class="row" id="picker"></div>
+<details class="card sec" name="auto"><summary><b>🎲 Reactions</b></summary><label><input type="checkbox" id="react" onchange="act('react',this.checked?'on':'off')"> React to every new post</label><p class="dim">Tap the emojis the bot may use. Each tap is saved. With several picked, the bot chooses one at random for each post.</p><p class="row"><button onclick="act('emojis',CHOICES.join(' '))">Select all</button><button onclick="act('emojis',DEFAULTS.join(' '))">Back to default</button></p><div class="row" id="picker"></div>
 </details>
 <details class="card sec" name="auto"><summary><b>💬 Auto reply</b></summary><p class="dim">The bot answers a new song or media post with your text. Leave a box empty to turn it off. The bot needs permission to post messages.</p><label class="field">After a song or voice message<textarea id="reply-audio" maxlength="4096" placeholder="Enjoy the track 🎧"></textarea></label><label class="field">After a photo, video or GIF<textarea id="reply-media" maxlength="4096" placeholder="Tell us what you think 👇"></textarea></label><button class="go" onclick="saveReplies()">Save replies</button>
 </details>
@@ -481,7 +481,7 @@ function mark(){
   drawChannels();loadChat();const c=bots.find(b=>b.id===$('bot').value)?.channels[$('chat').value];
   $('react').checked=!!c?.react;$('signature').value=c?.signature||'';drawPicker(c);previews.forEach(show=>show());fillCopy();$('reply-audio').value=c?.reply_audio||'';$('reply-media').value=c?.reply_media||'';
 }
-const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,'👌','🙏','💯','⚡','🏆','😍','🤯','🍾','💊','💘','❤‍🔥','🎃','☃','🌭','🤣','😭','🎄'];
+const DEFAULTS=['👍','❤','🔥','🎉','👏','😁','🤩'],CHOICES=[...DEFAULTS,...'👎 🥰 🤔 🤯 😱 🤬 😢 🤮 💩 🙏 👌 🕊 🤡 🥱 🥴 😍 🐳 ❤‍🔥 🌚 🌭 💯 🤣 ⚡ 🍌 🏆 💔 🤨 😐 🍓 🍾 💋 🖕 😈 😴 😭 🤓 👻 👨‍💻 👀 🎃 🙈 😇 😨 🤝 ✍ 🤗 🫡 🎅 🎄 ☃ 💅 🤪 🗿 🆒 💘 🙉 🦄 😘 💊 🙊 😎 👾 🤷‍♂ 🤷 🤷‍♀ 😡'.split(' ')];
 function drawPicker(c){
   const chosen=c?.emojis||DEFAULTS;
   $('picker').replaceChildren(...CHOICES.map(e=>{
