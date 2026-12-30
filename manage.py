@@ -205,8 +205,27 @@ def stop(quiet=False):
             pass
     for p in psutil.wait_procs(found, timeout=8)[1]:
         p.kill()
+    stop_proxy()
     if not quiet:
         good("The panel is stopped.")
+
+
+def proxies():
+    """The proxy programs this panel started."""
+    found = []
+    for p in psutil.process_iter(["cmdline"]):
+        if str(BASE / "bin" / "mtg") in (p.info["cmdline"] or [])[:2]:
+            found.append(p)
+    return found
+
+
+def stop_proxy():
+    for p in proxies():  # it would otherwise outlive the panel and keep its port
+        try:
+            p.kill()
+            p.wait(5)
+        except (psutil.Error, OSError):
+            pass
 
 
 def restart():
@@ -326,11 +345,101 @@ def first_setup():
     return password if made else None
 
 
+# ---------- the Telegram proxy ----------
+
+def proxy_settings():
+    path = BASE / "proxy.json"
+    cfg = json.loads(path.read_text()) if path.exists() else {}
+    cfg.setdefault("port", 2053)
+    cfg.setdefault("domain", "www.cloudflare.com")
+    return cfg
+
+
+def proxy_save(cfg):
+    path = BASE / "proxy.json"
+    path.touch(mode=0o600)
+    path.write_text(json.dumps(cfg, indent=2))
+
+
+def proxy_port(cfg):
+    while True:
+        text = ask("Proxy port", str(cfg["port"]))
+        if not text.isdecimal() or not 1 <= int(text) <= 65535 or int(text) == config().get("port"):
+            bad("Type a number from 1 to 65535 that the panel is not using.")
+        elif int(text) != cfg["port"] and not free(int(text)):
+            bad(f"Port {text} is busy or not allowed.")
+        else:
+            return int(text)
+
+
+def proxy_start(cfg):
+    """The panel runs the proxy, so save the choice and restart the panel."""
+    if not cfg.get("host"):
+        cfg["host"] = ask("Server address for the link", public_ip())
+    if not cfg.get("secret"):
+        cfg["secret"] = "ee" + secrets.token_hex(16) + cfg["domain"].encode().hex()
+    proxy_save({**cfg, "enabled": True})
+    print("  Restarting the panel. The first time also downloads the proxy.")
+    restart()
+    for _ in range(60):
+        if proxies():
+            time.sleep(2)  # one that cannot open its port stops at once
+            break
+        time.sleep(0.5)
+    if not proxies():
+        return bad("The proxy did not start. Choose “Show logs” to see why.")
+    good("The proxy is running.")
+    print(f"\n  {title(proxy_link(cfg))}")
+
+
+def proxy_link(cfg):
+    return f"https://t.me/proxy?server={cfg['host']}&port={cfg['port']}&secret={cfg['secret']}"
+
+
+def proxy_menu():
+    while True:
+        cfg = proxy_settings()
+        print(title("\n  🌐 Telegram proxy"))
+        print("  " + (paint("32", "● running") if proxies() else paint("31", "● off")) + f"   port {cfg['port']}")
+        if cfg.get("host") and cfg.get("secret"):
+            print(f"  Link: {proxy_link(cfg)}")
+        print(paint("2", "  Needs a public IP with this port open. Web preview addresses (Daytona) will not work."))
+        print(f"\n  {title('1')}  Change the proxy port\n  {title('2')}  Start the proxy\n"
+              f"  {title('3')}  Stop the proxy\n  {title('4')}  Change the server address\n  {title('0')}  Back\n")
+        choice = ask("Choose 0-4")
+        if choice == "0":
+            return
+        if choice == "1":
+            cfg["port"] = proxy_port(cfg)
+            if cfg.get("enabled"):
+                proxy_start(cfg)
+            else:
+                proxy_save(cfg)
+                good("Proxy port saved.")
+        elif choice == "2":
+            proxy_start(cfg)
+        elif choice == "3":
+            proxy_save({**cfg, "enabled": False})
+            stop_proxy()
+            if running():
+                restart()  # the panel forgets the old proxy
+            good("The proxy is off.")
+        elif choice == "4":
+            host = ask("Server address for the link", cfg.get("host") or public_ip())
+            if re.fullmatch(r"[A-Za-z0-9.-]+", host):
+                proxy_save({**cfg, "host": host})
+                good("Saved.")
+            else:
+                bad("Type an IP address or a domain.")
+        else:
+            bad("Type one of the numbers.")
+
+
 MENU = [("Show the panel address and settings", show), ("Change username and password", change_login),
         ("Change port", change_port), ("Change web path", change_path), ("Start the panel", start),
         ("Stop the panel", stop), ("Restart the panel", restart), ("Show logs", logs),
         ("Update to the latest version", update), ("Turn off 2-step verification", no_2fa),
-        ("Log out every browser", logout_all), ("Save a backup", backup)]
+        ("Log out every browser", logout_all), ("Save a backup", backup), ("Proxy port and link", proxy_menu)]
 
 
 def menu():
