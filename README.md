@@ -27,7 +27,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/TuffVibeCoder1/1t-bvp/main/ins
 
 ---
 
-## 🔥 Fresh in the panel
+## 🔥 New in 4.7.0: the first complete release
 
 | | |
 |---|---|
@@ -37,6 +37,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/TuffVibeCoder1/1t-bvp/main/ins
 | 🎉 **73 reactions** | Every standard reaction Telegram offers bots |
 | 🛡 **Stronger groups** | Disguised-word filter, a punishment per rule, switchable commands |
 | 👇 **Better drop-downs** | Big, clear sheets that are easy to tap |
+| 🎨 **New theme** | Black, gray and white |
 
 ## 🚀 Quick start
 

@@ -14,6 +14,9 @@
 :root[data-theme=gold]{--bg:#0a0907;--card:#14120d;--soft:#1e1b13;--a:#fbbf24;--a2:#d97706;--on:#1c1302;--chat:#0f0d09;--bubble:#262216}
 :root[data-theme=mono]{--bg:#0b0b0c;--card:#151517;--soft:#202023;--a:#f4f4f5;--a2:#a1a1aa;--on:#111113;--chat:#101012;--bubble:#27272a}
 :root[data-theme=candy]{--bg:#fff4fa;--card:#fff;--soft:#fdeaf4;--line:#4a0d2e14;--ink:#341226;--dim:#8a5a74;--a:#db2777;--a2:#9333ea;--on:#fff;--chat:#fbe3f0;--bubble:#fff;color-scheme:light}
+/* Black, gray and white: a black menu, a gray page and white cards */
+:root[data-theme=steel]{--bg:#d9d9de;--card:#fff;--soft:#ececef;--line:#0000001c;--ink:#111113;--dim:#5f5f67;--a:#111113;--a2:#54545c;--on:#fff;--chat:#e4e4e8;--bubble:#fff;color-scheme:light}
+:root[data-theme=steel] nav{background:#0d0d0f;--ink:#fff;--dim:#a3a3ab;--soft:#232327;--line:#ffffff1f;--a:#fff;--a2:#c9c9d0;--on:#111113;color:var(--ink);color-scheme:dark}
 @property --a{syntax:'<color>';inherits:true;initial-value:#34d399}
 @property --a2{syntax:'<color>';inherits:true;initial-value:#22d3ee}
 :root[data-theme=rgb]{--a:#ff4d6d;--a2:#ffb020;--on:#0a0a0f;animation:rgb 9s linear infinite}
@@ -339,7 +342,7 @@ function pick(attr,view,name){
   all(`[data-${view}]`).forEach(v=>v.hidden=v.dataset[view]!==name);
 }
 all('[data-tab]').forEach(b=>b.onclick=()=>{pick('tab','panel',b.dataset.tab);$('out').replaceChildren()});
-const THEMES={aurora:'Aurora',green:'Emerald',blue:'White and blue',ocean:'Ocean',sunset:'Sunset',crimson:'Crimson',gold:'Black and gold',mono:'Monochrome',candy:'Candy',rgb:'RGB'};
+const THEMES={steel:'Black, gray and white',aurora:'Aurora',green:'Emerald',blue:'White and blue',ocean:'Ocean',sunset:'Sunset',crimson:'Crimson',gold:'Black and gold',mono:'Monochrome',candy:'Candy',rgb:'RGB'};
 function theme(n){
   document.documentElement.dataset.theme=n;
   try{localStorage.theme=n}catch{}
