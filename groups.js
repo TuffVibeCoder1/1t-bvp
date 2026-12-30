@@ -14,13 +14,13 @@ function toggle(k,label){
 function input(k,attrs){const e=el(attrs.rows?'textarea':'input');Object.assign(e,attrs);e.value=draft[k]??'';e.dir='auto';e.oninput=()=>draft[k]=e.value;return e}
 const number=(k,label)=>field(label,input(k,{type:'number',min:0}));
 async function load(){
-  const d=await api('/api/groups');if(!d)return;
+  const d=await api('api/groups');if(!d)return;
   groups=d.groups;botList=d.bots;
   if(!current())here=groups[0]?key(groups[0]):'';
   draft={...current()?.settings};draw();
 }
 async function send(body,done){
-  const g=current(),d=await api('/api/groups',{bot:g?.bot,chat:g?.chat,...body});
+  const g=current(),d=await api('api/groups',{bot:g?.bot,chat:g?.chat,...body});
   if(d){toast(d.warning||done);load()}
   return d;
 }
@@ -31,7 +31,7 @@ function media(k){
   const label=el('label','🖼 Add a photo, GIF or video','switch'),file=el('input');file.type='file';file.accept='.gif,.mp4,.mov,.jpg,.jpeg,.png,.webp';
   file.onchange=async()=>{
     const form=new FormData();form.append('file',file.files[0]);toast('Uploading…');
-    let d;try{d=await(await fetch('/api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}catch{d={error:'Upload failed. The limit is 50 MB.'}}
+    let d;try{d=await(await fetch('api/builder/media',{method:'POST',headers:{'X-Panel':'1'},body:form})).json()}catch{d={error:'Upload failed. The limit is 50 MB.'}}
     if(d.error){toast(d.error);return}
     if(!['photo','video','animation'].includes(d.kind)){toast('Choose a photo, GIF or video');return}
     draft[k]=d;draw();toast('Added. Press Save.');
@@ -107,7 +107,7 @@ function connectBox(){
   botList.forEach(b=>bot.append(new Option(b.name,b.id)));name.placeholder='@groupname or -100… ID';name.autocapitalize='none';
   d.open=!groups.length;
   d.append(el('summary','＋ Add a group'),el('p','Add your bot to the group as an admin with “Delete messages” and “Ban users”. The group then shows up here by itself after the next message. You can also connect it by name.','dim'),
-    field('Bot',bot),name,button('Connect',async()=>{const r=await api('/api/groups',{kind:'connect',bot:bot.value,chat:name.value});if(r){here=bot.value+':'+r.chat;toast('Group connected');load()}},'go'));
+    field('Bot',bot),name,button('Connect',async()=>{const r=await api('api/groups',{kind:'connect',bot:bot.value,chat:name.value});if(r){here=bot.value+':'+r.chat;toast('Group connected');load()}},'go'));
   return d;
 }
 function draw(){

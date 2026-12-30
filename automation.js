@@ -7,7 +7,7 @@ function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onc
 function card(title,note,...nodes){const c=el('div','','card');c.append(el('h3',title));if(note)c.append(el('p',note,'dim'));c.append(...nodes);return c}
 function row(...nodes){const r=el('div','','row');r.append(...nodes);return r}
 async function load(){
-  const d=await api('/api/automation?chat='+encodeURIComponent(chat));if(!d)return;
+  const d=await api('api/automation?chat='+encodeURIComponent(chat));if(!d)return;
   data=d;
   if(!d.channels.some(c=>c.chat===chat)&&d.channels.length){chat=d.channels[0].chat;squad=new Set();return load()}
   const here=d.bots.filter(b=>b.settings);
@@ -17,7 +17,7 @@ async function load(){
   draw();
 }
 async function send(body,done){
-  const d=await api('/api/automation',{chat,bots:[...squad],...body});
+  const d=await api('api/automation',{chat,bots:[...squad],...body});
   if(!d)return;
   failed=d.failed;toast(`${done}: ${d.done} bot${d.done===1?'':'s'}`+(d.failed.length?`, ${d.failed.length} failed`:''));
   return d;

@@ -309,7 +309,7 @@ button.service{display:block;text-align:left;margin:0;padding:.6rem;font-weight:
 <div data-sec="general"><div class="card"><h3>Panel port</h3><p class="dim">Open the new port in your firewall or host first, or you will lose access. The panel restarts on it.</p><label class="field">Port<input id="n-port" type="number" min="1" max="65535"></label><label class="field">Current password<input id="n-current" type="password" autocomplete="current-password"></label><button id="n-save" onclick="savePort()">Change port</button></div>
 </div>
 <div data-sec="mail" hidden><div class="card"><h3>Email for login codes</h3><p class="dim">Fill this in, then turn on email codes under 2-Step Verification. It is saved when you turn them on.</p><label class="field">Mail server<input id="f-host" placeholder="smtp.gmail.com"></label><label class="field">Port<input id="f-port" type="number" value="465"></label><label class="field">Sending address<input id="f-user" type="email"></label><label class="field">App password (not your normal password)<input id="f-password" type="password" autocomplete="off"></label><label class="field">Send codes to<input id="f-to" type="email"></label><button class="go" onclick="openSet('secure');$('f-method').value='email';$('f-mail').hidden=false">Continue to 2-Step Verification</button></div></div>
-<div data-sec="backup" hidden><div class="card"><h3>Download</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it.</p><a href="/api/backup"><button type="button" class="go">Download backup</button></a></div><div class="card"><h3>Restore</h3><p class="dim">Restoring replaces everything and restarts the panel.</p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div></div>
+<div data-sec="backup" hidden><div class="card"><h3>Download</h3><p class="dim">The file holds your bot tokens, so keep it private. Your login and port are not in it.</p><a href="api/backup"><button type="button" class="go">Download backup</button></a></div><div class="card"><h3>Restore</h3><p class="dim">Restoring replaces everything and restarts the panel.</p><label class="field">Backup file<input type="file" id="backup-file" accept=".zip"></label><button id="restore" onclick="restoreBackup()">Restore</button></div></div>
 <div data-sec="account" hidden><div class="card"><h3>Username and password</h3><label class="field">Username<input id="s-user" autocomplete="username"></label><label class="field">New password (leave empty to keep it)<input id="s-new" type="password" autocomplete="new-password"></label><label class="field">Current password<input id="s-current" type="password" autocomplete="current-password"></label><button class="go" onclick="authDo('account')">Save</button></div>
 <div class="card"><h3>Sessions</h3><p class="dim">After 5 wrong passwords, that address waits 15 minutes. “Log out everywhere else” needs your current password above.</p><div class="row"><button onclick="authDo('logout')">Log out</button><button onclick="authDo('logout-all')">Log out everywhere else</button></div></div></div>
 
@@ -373,7 +373,7 @@ $('more').onclick=()=>{if(!nav.classList.contains('open')){openMenu(true);showSu
 all('[data-set]').forEach(b=>b.onclick=()=>nav.classList.contains('open')?openSet(b.dataset.set):openMenu(true));
 async function api(url,body){
   const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(r.status===401){location='/login';return}
+  if(r.status===401){location='login';return}
   const d=await r.json().catch(()=>({error:'Server error'}));
   if(!r.ok){toast(d.error);return}
   return d;
@@ -394,7 +394,7 @@ const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 let last,reading=false;
 async function stats(){
   if(reading||document.querySelector('[data-view=dash]').hidden)return;
-  reading=true;const s=await api('/api/stats').finally(()=>reading=false);if(!s)return;
+  reading=true;const s=await api('api/stats').finally(()=>reading=false);if(!s)return;
   const pct=([used,total])=>total?used/total*100:0;
   const tile=(key,value,shown,unit,sub,top=100)=>{
     const card=$('s-'+key),past=keep(key,value),max=top||Math.max(1024,...past);
@@ -428,16 +428,16 @@ async function stats(){
 let ipShown=false;
 async function showIp(){
   if(ipShown){$('ip').textContent='••• ••• •••';ipShown=false;return}
-  const d=await api('/api/proxy',{kind:'ip'});if(d){$('ip').textContent=d.ip;ipShown=true}
+  const d=await api('api/proxy',{kind:'ip'});if(d){$('ip').textContent=d.ip;ipShown=true}
 }
 const number=v=>v.replace(/^v/,'').split('.').map(Number);
 const newer=(a,b)=>{const x=number(a),y=number(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
 async function checkUpdate(){
-  const u=await api('/api/update');const latest=u?.releases?.filter(r=>r.installable).map(r=>r.tag).sort((a,b)=>newer(a,b)?-1:1)[0];
+  const u=await api('api/update');const latest=u?.releases?.filter(r=>r.installable).map(r=>r.tag).sort((a,b)=>newer(a,b)?-1:1)[0];
   if(latest&&newer(latest,u.version)){$('newver').textContent='Update '+latest;$('newver').hidden=false;$('newver').onclick=()=>openSet('update')}
 }
 async function refresh(){
-  const d=await api('/api/bots');if(!d)return;
+  const d=await api('api/bots');if(!d)return;
   bots=d;const old=$('bot').value;
   $('bot').replaceChildren(...d.map(b=>new Option(b.name,b.id)));
   if(d.some(b=>b.id===old))$('bot').value=old;
@@ -467,7 +467,7 @@ async function copyBot(){
   const [from,chat]=$('from').value.split(':'),to=[...all('#targets input:checked')].map(x=>x.value);
   if(!from||!to.length){toast('Tick at least one bot');return}
   if($('alike').textContent==='Copy settings'){$('alike').textContent=`Confirm: replace settings on ${to.length}`;return}
-  if(await api('/api/bots/copy',{from,chat,to})){toast('Settings copied');refresh()}
+  if(await api('api/bots/copy',{from,chat,to})){toast('Settings copied');refresh()}
 }
 function fill(){
   const b=bots.find(b=>b.id===$('bot').value),old=$('chat').value;
@@ -531,18 +531,18 @@ function fillCopy(){
 async function copySettings(){
   const button=$('copy');
   if(button.textContent==='Copy'){button.textContent='Confirm copy';return}
-  if(await api('/api/action',{kind:'copy',bot:$('bot').value,chat:$('chat').value,to:$('copy-to').value})){toast('Settings copied');refresh()}
+  if(await api('api/action',{kind:'copy',bot:$('bot').value,chat:$('chat').value,to:$('copy-to').value})){toast('Settings copied');refresh()}
 }
 async function saveReplies(){
-  if(await api('/api/action',{kind:'replies',bot:$('bot').value,chat:$('chat').value,audio:$('reply-audio').value,media:$('reply-media').value})){toast('Saved');refresh()}
+  if(await api('api/action',{kind:'replies',bot:$('bot').value,chat:$('chat').value,audio:$('reply-audio').value,media:$('reply-media').value})){toast('Saved');refresh()}
 }
-async function addBot(){if(await api('/api/bots',{token:$('token').value})){$('token').value='';toast('Bot added');refresh()}}
+async function addBot(){if(await api('api/bots',{token:$('token').value})){$('token').value='';toast('Bot added');refresh()}}
 function show(title,rows){
   const c=el('div','','card');c.append(el('h3',title),...rows.map(r=>el('div',r,'item')));
   $('out').replaceChildren(c);
 }
 async function act(kind,value){
-  const d=await api('/api/action',{kind,value,url:$('url').value,label:$('label').value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
+  const d=await api('api/action',{kind,value,url:$('url').value,label:$('label').value,bot:$('bot').value,chat:kind==='connect'?$('newchat').value:$('chat').value});
   if(!d){mark();return}
   if(kind==='info')show(`${d.result.members} members`,d.result.admins.map(a=>`${a.name} (ID ${a.id}), ${a.status}. ${a.rights.map(r=>r.slice(4).replaceAll('_',' ')).join(', ')}`));
   else if(kind==='posts')show('New posts',d.result.length?d.result.map(p=>p.text):['No new posts yet.']);
@@ -562,13 +562,13 @@ function draw(){$('preview').innerHTML=compose()}
 const chatBody=kind=>({kind,bot:$('bot').value,chat:$('chat').value});
 async function loadFeed(){
   if(!$('chat').value){$('msgs').replaceChildren();return}
-  const d=await api('/api/action',chatBody('posts'));if(!d)return;
+  const d=await api('api/action',chatBody('posts'));if(!d)return;
   $('msgs').replaceChildren(...d.result.map(p=>el('div',p.text+(p.reactions?`\n❤ ${p.reactions}`:''),'bubble')));
 }
 async function loadChat(){
   $('tg-title').textContent='No channel selected';$('tg-sub').textContent='';$('tg-open').hidden=true;$('tg-avatar').textContent='';$('statbox').replaceChildren();loadFeed();
   if(!$('chat').value)return;
-  const d=await api('/api/action',chatBody('stats'));if(!d)return;const r=d.result;
+  const d=await api('api/action',chatBody('stats'));if(!d)return;const r=d.result;
   $('tg-title').textContent=r.title;$('tg-sub').textContent=`${r.members} subscribers · ${r.username?'@'+r.username:'Private'}${r.description?' · '+r.description:''}`;
   $('tg-avatar').textContent=Array.from(r.title||'?')[0];$('tg-open').hidden=!r.username;if(r.username)$('tg-open').href='https://t.me/'+r.username;
   $('statbox').replaceChildren(...[['Subscribers',r.members],['Admins',r.admins],['Recent posts seen',r.posts],['Reactions on them',r.reactions],['Username',r.username?'@'+r.username:'Private'],['Channel ID',r.id]].map(([k,v])=>{const tile=el('div');tile.append(el('small',k,'dim'),el('b',v));return tile}));
@@ -576,7 +576,7 @@ async function loadChat(){
 async function power(kind,button){
   const text=button.querySelector('span');
   if(!text.textContent.startsWith('Confirm')){text.textContent='Confirm '+kind;setTimeout(()=>text.textContent=kind[0].toUpperCase()+kind.slice(1),5000);return}
-  if(await api('/api/power',{kind})){
+  if(await api('api/power',{kind})){
     toast(kind==='stop'?'Panel stopped':'Restarting…');
     if(kind==='restart')setTimeout(()=>location.reload(),6000);
   }
@@ -588,27 +588,27 @@ async function restoreBackup(){
   button.textContent='Restore';
   const data=new FormData();data.append('file',file);
   let d;
-  try{d=await(await fetch('/api/restore',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
+  try{d=await(await fetch('api/restore',{method:'POST',headers:{'X-Panel':'1'},body:data})).json()}
   catch{d={error:'Restore failed. The limit is 50 MB.'}}
   toast(d.error||'Restored. Restarting…');
   if(!d.error)setTimeout(()=>location.reload(),6000);
 }
 async function loadProxy(){
-  const d=await api('/api/proxy');if(!d)return;
+  const d=await api('api/proxy');if(!d)return;
   $('p-host').value=d.host||location.hostname;$('p-port').value=d.port;$('p-domain').value=d.domain;
   $('p-state').textContent=d.running?'Running':'Not running';
   $('p-link').textContent=d.running?`https://t.me/proxy?server=${d.host}&port=${d.port}&secret=${d.secret}`:'Start the proxy to get its link.';
 }
 async function proxyDo(kind,fresh){
   toast(kind==='stop'?'Stopping…':'Starting… the first time downloads the proxy');
-  if(await api('/api/proxy',{kind,new:!!fresh,host:$('p-host').value,port:$('p-port').value,domain:$('p-domain').value})){toast('Done');loadProxy()}
+  if(await api('api/proxy',{kind,new:!!fresh,host:$('p-host').value,port:$('p-port').value,domain:$('p-domain').value})){toast('Done');loadProxy()}
 }
-async function useIp(){const d=await api('/api/proxy',{kind:'ip'});if(d)$('p-host').value=d.ip}
+async function useIp(){const d=await api('api/proxy',{kind:'ip'});if(d)$('p-host').value=d.ip}
 function copyLink(){
   navigator.clipboard?.writeText($('p-link').textContent).then(()=>toast('Copied'),()=>toast('Select the link and copy it'));
   if(!navigator.clipboard){getSelection().selectAllChildren($('p-link'));toast('Select the link and copy it')}
 }
-const post_=async body=>api('/api/auth',body);
+const post_=async body=>api('api/auth',body);
 async function authDo(kind){
   const body={kind};
   if(kind==='account')Object.assign(body,{user:$('s-user').value,new:$('s-new').value,current:$('s-current').value});
@@ -617,17 +617,17 @@ async function authDo(kind){
   if(kind==='send'){body.method=$('f-method').value;body.current=$('f-current').value;['host','port','user','password','to'].forEach(k=>body[k]=$('f-'+k).value);toast('Sending…')}
   if(kind==='confirm')body.code=$('f-code').value;
   if(!await post_(body))return;
-  if(kind==='logout'){location='/login';return}
+  if(kind==='logout'){location='login';return}
   if(kind==='send'){$('f-confirm').hidden=false;toast('Code sent');return}
   ['s-new','s-current','f-current','f-code','f-password'].forEach(id=>$(id).value='');$('f-confirm').hidden=true;
   toast('Saved');loadSettings();
 }
 async function loadSettings(){
-  const a=await api('/api/auth');
+  const a=await api('api/auth');
   if(a){$('s-user').value=a.user;$('f-state').textContent='2-step verification: '+(a.twofa?'on ('+a.twofa+')':'off')}
-  const n=await api('/api/network');
+  const n=await api('api/network');
   if(n){$('n-port').value=n.port;$('n-domain').value=n.domain;$('n-local').textContent=n.port}
-  const u=await api('/api/update');if(!u)return;
+  const u=await api('api/update');if(!u)return;
   $('u-now').textContent='Installed version: '+u.version;
   if(!u.releases){$('u-list').textContent='Could not reach GitHub. Try again later.';return}
   $('u-list').replaceChildren(...u.releases.map(r=>{
@@ -643,7 +643,7 @@ async function updateTo(tag,button){
   const label=button.textContent;
   if(!label.startsWith('Confirm')){button.dataset.label=label;button.textContent='Confirm '+label.toLowerCase();return}
   button.textContent=button.dataset.label;button.disabled=true;toast('Updating… this can take a minute');
-  const d=await api('/api/update',{tag});button.disabled=false;if(!d)return;
+  const d=await api('api/update',{tag});button.disabled=false;if(!d)return;
   if(!d.changed){toast('You already have it');return}
   toast('Updated. Restarting…');setTimeout(()=>location.reload(),8000);
 }
@@ -651,11 +651,11 @@ async function savePort(){
   const b=$('n-save'),port=$('n-port').value;
   if(b.textContent==='Change port'){b.textContent='Confirm: restart on '+port;return}
   b.textContent='Change port';
-  if(await api('/api/network',{kind:'port',port,current:$('n-current').value})){$('n-current').value='';toast('Restarting on port '+port+'. Open the panel there.')}
+  if(await api('api/network',{kind:'port',port,current:$('n-current').value})){$('n-current').value='';toast('Restarting on port '+port+'. Open the panel there.')}
 }
 async function saveDomain(){
   $('n-result').textContent='Checking…';
-  const d=await api('/api/network',{kind:'domain',domain:$('n-domain').value});
+  const d=await api('api/network',{kind:'domain',domain:$('n-domain').value});
   $('n-result').textContent=d?d.result:'';
 }
 let hot=[],broken=[];
@@ -666,7 +666,7 @@ function drawHealth(){
   $('health-why').textContent=all_.join(' · ')||'CPU, memory, storage and bots are fine.';
 }
 async function overview(){
-  const [b,e,p,a,u]=await Promise.all(['/api/bots','/api/extra','/api/proxy','/api/auth','/api/update?local=1'].map(url=>api(url)));
+  const [b,e,p,a,u]=await Promise.all(['api/bots','api/extra','api/proxy','api/auth','api/update?local=1'].map(url=>api(url)));
   if(!b||!e||!p||!a||!u)return;
   const hour=new Date().getHours(),sum=f=>b.reduce((n,x)=>n+f(x),0);
   $('hello').textContent=`Good ${hour<12?'morning':hour<18?'afternoon':'evening'}, ${a.user}`;
@@ -703,7 +703,7 @@ function showTerm(){
   drawCommands();
   const problems=[];
   if(location.protocol!=='https:')problems.push('This page is not using HTTPS, so your password and everything you type can be read on the way. Use an HTTPS address.');
-  api('/api/auth').then(a=>{
+  api('api/auth').then(a=>{
     if(a&&!a.twofa)problems.push('2-step verification is off. Turn it on in Panel Settings to protect the terminal.');
     $('t-warn').textContent=problems.join(' ');$('t-warn').hidden=!problems.length;
   });
@@ -711,7 +711,7 @@ function showTerm(){
 }
 function loadParts(){
   const add=(tag,props)=>new Promise((ok,no)=>{const e=Object.assign(document.createElement(tag),props,{onload:ok,onerror:no});document.head.append(e)});
-  return parts||=Promise.all([add('link',{rel:'stylesheet',href:'/static-term/xterm.css'}),add('script',{src:'/static-term/xterm.js'}).then(()=>add('script',{src:'/static-term/addon-fit.js'}))]);
+  return parts||=Promise.all([add('link',{rel:'stylesheet',href:'static-term/xterm.css'}),add('script',{src:'static-term/xterm.js'}).then(()=>add('script',{src:'static-term/addon-fit.js'}))]);
 }
 function commands(){try{return JSON.parse(localStorage.ssh||'[]')}catch{return[]}}
 function drawCommands(list=commands()){
@@ -731,24 +731,24 @@ async function openTerm(mode){
   if(session_)return;
   if(!$('t-pass').value){toast('Enter your panel password first');$('t-pass').focus();return}
   await loadParts();
-  const d=await api('/api/term',{kind:'open',mode:mode||$('t-mode').value,command:$('t-command').value,host:$('t-host').value,user:$('t-user').value,port:$('t-port').value,current:$('t-pass').value});
+  const d=await api('api/term',{kind:'open',mode:mode||$('t-mode').value,command:$('t-command').value,host:$('t-host').value,user:$('t-user').value,port:$('t-port').value,current:$('t-pass').value});
   $('t-pass').value='';if(!d)return;
   session_=d.id;$('t-open').hidden=true;$('t-live').hidden=false;$('screen').replaceChildren();typed='';
   screen_=new Terminal({cursorBlink:true,fontSize:13,theme:{background:'#05070c'}});fit=new FitAddon.FitAddon();
   screen_.loadAddon(fit);screen_.open($('screen'));screen_.onData(type_);
-  screen_.onResize(({rows,cols})=>api('/api/term',{kind:'size',id:session_,rows,cols}));
+  screen_.onResize(({rows,cols})=>api('api/term',{kind:'size',id:session_,rows,cols}));
   fit.fit();screen_.focus();read_(d.id);
 }
 async function type_(data){
   typed+=data;if(sending)return;sending=true;
-  while(typed&&session_){const chunk=typed.slice(0,1000);typed=typed.slice(1000);if(!await api('/api/term',{kind:'input',id:session_,data:chunk}))break}
+  while(typed&&session_){const chunk=typed.slice(0,1000);typed=typed.slice(1000);if(!await api('api/term',{kind:'input',id:session_,data:chunk}))break}
   sending=false;
 }
 async function read_(id){
   let offset=0;
   while(session_===id){
     let d;
-    try{const r=await fetch(`/api/term?id=${id}&offset=${offset}`);if(!r.ok)break;d=await r.json()}
+    try{const r=await fetch(`api/term?id=${id}&offset=${offset}`);if(!r.ok)break;d=await r.json()}
     catch{await new Promise(ok=>setTimeout(ok,2000));continue}
     if(session_!==id)return;  // closed while waiting
     offset=d.offset;
@@ -758,18 +758,18 @@ async function read_(id){
   if(session_===id){toast('The terminal closed');endTerm()}
 }
 function endTerm(){session_=null;screen_?.dispose();screen_=null;$('t-live').hidden=true;$('t-open').hidden=false}
-async function closeTerm(){const id=session_;endTerm();await api('/api/term',{kind:'close',id})}
+async function closeTerm(){const id=session_;endTerm();await api('api/term',{kind:'close',id})}
 async function pasteTerm(){try{screen_.paste(await navigator.clipboard.readText())}catch{toast('Your browser blocks pasting from this button. Long-press in the terminal.')}screen_?.focus()}
 all('[data-key]').forEach(b=>b.onclick=()=>{type_(KEYS[b.dataset.key]);screen_.focus()});
 addEventListener('resize',()=>{if(session_&&!document.querySelector('[data-view=term]').hidden)fit.fit()});
-async function loadLogs(){const d=await api('/api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
+async function loadLogs(){const d=await api('api/logs');if(d){$('plog').textContent=d.panel;$('slog').textContent=d.system}}
 setInterval(()=>{if(!document.querySelector('[data-view=channels]').hidden)loadFeed()},5000);
 theme(saved||'aurora');pick('page','view','dash');pick('set','sec','general');pick('tab','panel','stats');draw();
 stats();setInterval(stats,2000);refresh();overview();checkUpdate();
 </script>
 
-<script src="/extras.js"></script>
-<script src="/builder.js"></script>
-<script src="/bots.js"></script>
-<script src="/groups.js"></script>
-<script src="/automation.js"></script>
+<script src="extras.js"></script>
+<script src="builder.js"></script>
+<script src="bots.js"></script>
+<script src="groups.js"></script>
+<script src="automation.js"></script>
