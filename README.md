@@ -46,7 +46,7 @@ Run the line at the top on your server. It installs what is needed, asks four qu
 <img src="docs/terminal.jpg" alt="The installer with its progress bar, and the t-bvp menu" width="100%">
 </div>
 
-Then type **`t-bvp`** any time: see your address, change the login, port or web path, start, stop or restart, read logs, update, turn off 2-step codes, log out every browser and save a backup.
+Then type **`t-bvp`** any time: see your address, change the login, port or web path, start, stop or restart, read logs, update, turn off 2-step codes, log out every browser, save a backup and set the proxy port.
 
 **Secret web path:** with `my-panel`, the panel answers only at `http://SERVER:PORT/my-panel/`. Everything else says *Not found*.
 
