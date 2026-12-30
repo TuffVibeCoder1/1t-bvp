@@ -2,34 +2,112 @@
 
 # ⚡ 1TB-VP
 
-### Your server, your bots, your channels. One panel.
+### Your server, your bots, your channels, your groups. One panel.
 
-**Build Telegram bots block by block, run your channels and watch your server, even from your phone.**
+**Install with one line. Run everything from your phone.**
 
 [![Release](https://img.shields.io/github/v/release/TuffVibeCoder1/1t-bvp?color=a78bfa&label=release)](https://github.com/TuffVibeCoder1/1t-bvp/releases/latest)
 ![Python](https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-panel-000000?logo=flask)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot_API-26A5E4?logo=telegram&logoColor=white)
 
-[🚀 Quick start](#-quick-start) · [🧩 Bot Builder](#-bot-builder) · [✨ Features](#-everything-inside) · [🔐 Security](#-security) · [⬆️ Updates](#️-updates-and-releases)
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/TuffVibeCoder1/1t-bvp/main/install.sh)
+```
+
+[🚀 Install](#-quick-start) · [⚡ Automation](#-automation) · [👥 Groups](#-groups) · [🧩 Bot Builder](#-bot-builder) · [✨ Features](#-everything-inside) · [🔐 Security](#-security)
 
 <img src="docs/dashboard.jpg" alt="The dashboard: CPU, memory, storage, network and bot health" width="100%">
+
+<br><br>
+
+<img src="docs/phones.jpg" alt="Three phone screens: reacting to a post, group protection, and a drop-down sheet" width="100%">
 
 </div>
 
 ---
 
-## 🔥 New in 4.5.0
+## 🔥 Fresh in the panel
 
-- **A workflow for every command and button**, built from blocks that each do one thing.
-- **Ask anything:** text, email, phone, date, choices, location or a file, with checks, retries and time limits.
-- **Real logic:** if / else-if / otherwise with AND, OR and groups.
-- **Triggers:** keywords, joins, leaves, schedules and webhooks.
-- **Test studio:** try your bot in a pretend chat and watch which blocks run.
-- **Drafts:** changes save by themselves and go live only when you press **Publish**.
-- **Grow and broadcast:** files, invite rewards, a join gate and messages to everyone.
-- **New dashboards** for the server and your bots, and logins that last 30 days.
-- **Telegram terminal** in the Admin-Bot, locked behind your panel password.
+| | |
+|---|---|
+| 📦 **One-line install** | Pick your username, password, port and secret web path, get your link |
+| ⌨️ **`t-bvp` menu** | Manage the panel from the terminal, even when the website is down |
+| ⚡ **Automation page** | Several bots on one channel, and **React now** on any post |
+| 🎉 **73 reactions** | Every standard reaction Telegram offers bots |
+| 🛡 **Stronger groups** | Disguised-word filter, a punishment per rule, switchable commands |
+| 👇 **Better drop-downs** | Big, clear sheets that are easy to tap |
+
+## 🚀 Quick start
+
+Run the line at the top on your server. It installs what is needed, asks four questions and prints your address:
+
+<div align="center">
+<img src="docs/terminal.jpg" alt="The installer with its progress bar, and the t-bvp menu" width="100%">
+</div>
+
+Then type **`t-bvp`** any time: see your address, change the login, port or web path, start, stop or restart, read logs, update, turn off 2-step codes, log out every browser and save a backup.
+
+**Secret web path:** with `my-panel`, the panel answers only at `http://SERVER:PORT/my-panel/`. Everything else says *Not found*.
+
+**Already installed?** Update, then run `.venv/bin/python manage.py link` (or `python3 manage.py link`) in the panel's folder to get `t-bvp`.
+
+> ⚠️ Plain HTTP exposes your password and bot tokens, secret path or not. Use HTTPS on a real server.
+
+<details>
+<summary><b>Install by hand</b></summary>
+
+```bash
+apt update && apt install -y git python3 python3-venv
+git clone https://github.com/TuffVibeCoder1/1t-bvp.git
+cd 1t-bvp
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py setup   # choose username, password, port
+python app.py         # or: sh run.sh, which restarts it after a crash
+```
+
+Open `http://YOUR_SERVER_IP:8080` (or your port).
+
+</details>
+
+## ⚡ Automation
+
+**Automation** page: pick a channel, tick your bots, and drive them together.
+
+- **Connect** them all at once (each must already be a channel admin).
+- **React now:** tap a recent post or paste its link, then tap an emoji. Remove the reactions just as fast.
+- **Automatic reactions:** a random pick from your emojis on every new post.
+- **Captions and replies:** text under songs and media, and auto replies. Each post is edited and answered once, however many bots you have.
+
+Your channel decides which emojis are allowed. To get all of them, allow all reactions in its Telegram settings.
+
+<details>
+<summary><b>⚙️ One channel at a time, and scheduling</b></summary>
+
+Under **Channels → Automation** you also get text styles (bold, italic, underline, strikethrough, quote, spoiler, code), copying settings between channels, and reactions on old posts. **Bots → Make bots alike** copies between bots.
+
+To schedule, write in the **Post** tab and pick a time in **Schedule**. The panel must be running then, or the post goes out when it next starts.
+
+</details>
+
+## 👥 Groups
+
+Add a bot to your group as an admin with **Delete messages** and **Ban users**, then open **Groups**.
+
+| Tab | What you get |
+|---|---|
+| 🧰 **Features** | Welcome and goodbye with photo, GIF or video · link buttons · human check · join a channel to talk · announcements · rules · saved replies · thank-you points |
+| 🛡 **Protection** | Banned words · block links, forwards, media and long messages · flood and repeat detection · night mode |
+| ⌨️ **Commands** | Set each command to everyone, admins only or off |
+| ⚠️ **Warnings** | Warn, delete, mute, kick or ban for each rule · ban length · your own messages · warned members |
+
+- **Sneaky spellings are caught:** `f*ck`, `fxck`, `f u c k`, `fuuuck`, `$h1t`. No filter is perfect, and you can switch this off.
+- **Admin shortcuts:** `/mute 2h`, `/ban 7d`, `/purge`, `/lock` and more.
+- **Words you can use:** `{name}`, `{full_name}`, `{username}`, `{id}`, `{group}`, `{members_amount}`, `{joined_time}`, `{joined_date}`, `{time}`, `{date}`, `{warns}`.
+
+Protection starts off. Nothing is deleted until you turn it on.
 
 ## 🧩 Bot Builder
 
@@ -72,18 +150,6 @@ Tap **Load an example**, tick **Reply to people with this setup**, try it under 
 
 > The **Workflow** tab is still being built and is locked for now; the Chat tab is open to everyone.
 
-## 👥 Groups
-
-Add a bot to your group as an admin with **Delete messages** and **Ban users**. Open **Groups** in the panel:
-
-- **Features:** welcome and goodbye with photo, GIF or video, link buttons, a human check, "join our channel to talk", repeating announcements, rules, saved replies and admin tools.
-- **Community:** thank-you points, ranks, away notices and dice.
-- **Words you can use:** `{name}`, `{full_name}`, `{username}`, `{id}`, `{group}`, `{members_amount}`, `{joined_time}`, `{joined_date}`, `{time}`, `{date}`, `{warns}`.
-- **Protection:** banned words, blocking links, forwards, media types, long messages, flood and repeat detection, and night mode.
-- **Warnings:** mute, remove or ban after a set number, with a list of warned members and recent actions.
-
-Everything starts off. Nothing happens in a group until you turn it on.
-
 ## ✨ Everything inside
 
 | | |
@@ -92,68 +158,24 @@ Everything starts off. Nothing happens in a group until you turn it on.
 | 🤖 **Multi-bot** | Up to 20 bots, each with its own page to pause, message or remove |
 | 📢 **Channel control** | Rename, describe, post, manage admins, ban and unban |
 | 🗓️ **Scheduling** | Posts, MP3, M4A and voice, now, later or repeating |
-| ✨ **Automation** | Auto reactions, captions and replies under new songs and media |
+| ⚡ **Automation** | Many bots, instant and automatic reactions, captions and replies |
+| 👥 **Groups** | Welcome, protection, warnings and commands |
+| 🧩 **Bot Builder** | No-code commands, buttons, questions and logic |
 | 📋 **Copy settings** | Make several bots or channels behave alike |
 | 📊 **Polls and post feed** | Send polls and see new posts |
+| ⌨️ **Terminal menu** | `t-bvp` for address, login, port, path and more |
 | 🛎️ **Admin-Bot** | Alerts, controls and a terminal in Telegram |
 | 🖥️ **Terminal** | A shell on your server, or SSH to another, in the browser |
 | 🌐 **Proxy Creator** | Run a Telegram proxy and share its link |
 | 💾 **Backup and restore** | Move everything to another server |
-| 🔐 **Login protection** | 2-step codes and lockout |
+| 🔐 **Login protection** | Secret web path, 2-step codes and lockout |
 | 🎨 **Themes** | Several looks, one tap |
-
-## 🚀 Quick start
-
-One line. It asks for your username, password, port and web path, then gives you the link:
-
-```bash
-bash <(curl -Ls https://raw.githubusercontent.com/TuffVibeCoder1/1t-bvp/main/install.sh)
-```
-
-Afterwards, type `t-bvp` in the terminal for the menu: address, login, port, web path, start and stop, logs, updates and backup.
-
-Already installed? Update, then run `.venv/bin/python manage.py link` inside the panel's folder to get `t-bvp`.
-
-<details>
-<summary><b>Install by hand</b></summary>
-
-```bash
-apt update && apt install -y git python3 python3-venv
-git clone https://github.com/TuffVibeCoder1/1t-bvp.git
-cd 1t-bvp
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py setup   # choose username, password, port
-python app.py
-```
-
-</details>
-
-Open `http://YOUR_SERVER_IP:8080` (or your port). Use `sh run.sh` instead of the last line to restart the panel if it crashes.
-
-> ⚠️ Plain HTTP exposes your password and bot tokens. Use HTTPS on a real server.
 
 ## 📡 Connect a channel
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
 2. Add the bot to your channel as an **admin** with **Post messages** and **Edit messages**, plus any other right you want to use.
 3. In the panel, add the token, then connect `@yourchannel`.
-
-<details>
-<summary><b>⚙️ Automation and scheduling</b></summary>
-
-Set these under **Channels → Automation**:
-
-- **Text under songs and media**, for example `@yourchannel`.
-- **Auto replies:** one for songs and voice, one for photos, videos, GIFs and files.
-- **Reactions:** tap the emojis to use. Your channel must allow them.
-- **Styles:** bold, italic, underline, strikethrough, quote, spoiler and code.
-- **Copying:** **Copy these settings** for channels, **Bots → Make bots alike** for bots.
-
-To schedule, write in the **Post** tab and pick a time in **Schedule**. The panel must be running then, or the post goes out when it next starts.
-
-</details>
 
 <details>
 <summary><b>🛎️ Admin-Bot</b></summary>
@@ -171,19 +193,20 @@ Open **Proxy Creator**, check the server address, choose a port (2053 by default
 
 ## 🔐 Security
 
+- A **secret web path** hides the panel from strangers who scan ports. It is not a replacement for HTTPS or a strong password.
 - You stay logged in for 30 days after your last visit. **Log out** and **Log out everywhere else** end it sooner.
-- Turn on 2-step verification under **Settings**. Locked out? Run `python app.py 2fa-off` on the server.
+- Turn on 2-step verification under **Settings**. Locked out? Use option 10 in `t-bvp`.
 - The **Terminal** asks for your panel password and gives full control of the server. Use HTTPS and 2-step verification. It uses [xterm.js](https://github.com/xtermjs/xterm.js) (MIT), included in `static/`.
 - Backups, `proxy.json`, `config.json`, `bots.json` and `admin.json` hold your secrets and are in `.gitignore`. **Never commit them.** Leaked a token? Send `/revoke` to @BotFather.
 
 ## ⬆️ Updates and releases
 
-**Settings → Updates** updates to the latest version, or installs a release from 3.0.0 on. Older releases can be downloaded as a zip. To publish a release, change `VERSION` and merge to `main`.
+**Settings → Updates** (or option 9 in `t-bvp`) updates to the latest version, or installs a release from 3.0.0 on. Older releases can be downloaded as a zip. To publish a release, change `VERSION` and merge to `main`.
 
 <details>
 <summary><b>Update by hand</b></summary>
 
-Stop the panel with `Ctrl+C`, then:
+Stop the panel (`t-bvp`, option 6, or `Ctrl+C`), then:
 
 ```bash
 git checkout main
@@ -203,6 +226,7 @@ python app.py
 - The list of people and the post feed start when the panel is running. The feed clears on restart.
 - Run each bot token in one place only.
 - Bots cannot add to a post's view count.
+- Reactions from your bots are not real people. Using many to look popular can get bots or channels restricted by Telegram.
 - On Daytona, check `curl https://api.telegram.org` first, and use a port from 3000 to 9999 through the preview URL.
 
 ## 🗺️ Roadmap
@@ -210,6 +234,10 @@ python app.py
 - [x] Server dashboard
 - [x] Bot and channel control
 - [x] Visual Bot Builder
+- [x] Groups
+- [x] Automation page
+- [x] One-line installer and terminal menu
+- [ ] Plugins you can download into your panel
 - [ ] VIP accounts
 - [ ] Upload your own Python bot code
 
