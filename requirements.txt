@@ -2,3 +2,5 @@ flask
 waitress
 psutil
 requests
+imageio-ffmpeg
+yt-dlp
