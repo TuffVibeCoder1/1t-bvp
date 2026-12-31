@@ -93,6 +93,22 @@ To schedule, write in the **Post** tab and pick a time in **Schedule**. The pane
 
 </details>
 
+## 🧱 Templates Bot
+
+Ready-made bots, no building. Open **Templates Bot**, pick a bot, tap a template, then open the owner link.
+
+| Template | What it does |
+|---|---|
+| 🎭 Anonymous chat | Pairs strangers, with next, stop and report |
+| 💌 Anonymous messages | A personal link for messages without names |
+| 📮 Contact / support | People write, you answer by replying |
+| 🎵 Music library | You add songs, people search them |
+| 🎧 Video to MP3 · ⭕ Round video | Sound out of a video, or a video message |
+| 🎙️ Voice ↔ MP3 · 🖼️ Sticker | Convert voice and audio, photo to sticker |
+| ⬇️ Downloader | Public Instagram and TikTok links |
+
+Files up to 20 MB can be converted. Instagram and TikTok sometimes refuse server addresses.
+
 ## 👥 Groups
 
 Add a bot to your group as an admin with **Delete messages** and **Ban users**, then open **Groups**.

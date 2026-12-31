@@ -231,6 +231,12 @@ def poll(bot_id):
             except Exception as e:
                 log.error("%s: Groups: %s", bot["name"], e)
             try:
+                if kits.handle(bot_id, u):
+                    continue
+            except Exception as e:
+                log.error("%s: Templates: %s", bot["name"], e)
+                continue
+            try:
                 if builder.handle(bot_id, u):
                     continue
             except Exception as e:  # one bad message must not stop the bot
@@ -503,6 +509,7 @@ def action():
                 save(BOTS, bots)
             builder.forget(d["bot"])
             groups.forget(d["bot"])
+            kits.forget(d["bot"])
         elif kind == "connect":
             c = tg(token, "getChat", chat_id=chat)
             with lock:
@@ -625,6 +632,8 @@ import builder
 builder.init(sys.modules[__name__])
 import groups
 groups.init(sys.modules[__name__])
+import kits
+kits.init(sys.modules[__name__])
 import automation
 automation.init(sys.modules[__name__])
 
